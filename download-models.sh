@@ -395,6 +395,9 @@ hf download --max-workers=$(nproc) ggml-org/lev-GGUF --include "*Q8_0*"
 hf download --max-workers=$(nproc) ggml-org/OpenJev-GGUF --include "*Q8_0*"
 # kev-4b = jaredpalmer/kev-4b (Qwen3.5-4B-Base), text classification, 4.18GB Q8_0
 hf download --max-workers=$(nproc) ggml-org/Kev-4B-GGUF --include "*Q8_0*"
+# d1-2b = LiquidAI/d1-2B (LFM3-VL-2B hybrid conv/attention), MULTIMODAL decision model
+#   (text+images, mmproj for vision), 128k ctx (reliable to ~64k), 1.85GB Q8_0 + mmproj 0.20GB
+hf download --max-workers=$(nproc) LiquidAI/d1-2B-GGUF --include "*Q8_0*"
 
 ## image models ComfyUI
 # hf download --max-workers=$(nproc) Comfy-Org/Qwen-Image-Edit_ComfyUI --include "*2511_fp8*" --include "*loras*"
