@@ -8,6 +8,15 @@
 # 29.1 MTP @59k, 37.4 short ctx; RAM 105-117GB. llama.cpp comparison: llama.cpp.models.ini
 model-path: Blackfrost-AI/Inkling-2-Mini-Derisked
 context-length: 262144
+# default ~0.9 lets the KV pool eat ~72GB (1.5M tokens, more parallel requests);
+# 0.6 frees ~35GB for ComfyUI etc at the cost of concurrency - tune as needed
+mem-fraction-static: 0.6
+# KV dtype sweep 2026-11-29 (image is the newest published, 2026-11-20): bf16 is the ONLY
+# working option for inkling2. fp8_e4m3/e5m2 allocate the pool fine but the fa4 attention
+# kernel asserts "q.dtype bf16 != k.dtype fp8"; nvfp4 rejected earlier - "NVFP4 prefill
+# supports an FP8 E4M3 workspace or native NVFP4, but backend 'fa4' provides neither"
+# (speculative-draft-model-path KV stays bf16 regardless). Watch image updates.
+# kv-cache-dtype: fp8_e4m3  <- broken for this arch
 speculative-algorithm: DSPARK
 speculative-draft-model-path: Blackfrost-AI/Inkling-2-Mini-Derisked
 # multimodal disabled by default in the inkling image - enable for vision:
