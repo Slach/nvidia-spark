@@ -80,6 +80,15 @@ cat <<EOT > ~/.claude-code-router/config.json
       ]
     },
     {
+      "name": "strata",
+      "api_base_url": "http://127.0.0.1:${STRATA_HTTP_PORT:-30004}/v1/chat/completions",
+      "api_key": "${STRATA_API_KEY:-dummy}",
+      "models": [
+        "${AGENT_MAIN_MODEL}",
+        "${AGENT_BACKGROUND_MODEL}"
+      ]
+    },
+    {
       "name": "llama.cpp",
       "api_base_url": "http://127.0.0.1:8090/v1/chat/completions",
       "api_key": "llama.cpp",

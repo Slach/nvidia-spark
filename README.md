@@ -71,6 +71,35 @@ This will:
 | `vllm` | 30001 | vLLM with fastsafetensors support |
 | `sglang` | 30000 | SGLang inference server |
 | `max-inference` | 8100 | MAX inference server |
+| `strata` | 30004 | Strata engine + Terminal (opt-in `strata` compose profile) |
+
+### Strata (Looped Qwen3.8-Flash-Next)
+
+[Strata](https://github.com/alesha-pro/Strata) is a CUDA engine with a first-class DGX Spark
+path (`engine/spark/build_engine.sh`, GB10 `sm_121`, arm64, CUDA 13). The `strata` service runs
+the engine built in this repo plus Strata's Terminal (OpenAI/Anthropic server, model setup and
+pack tools):
+
+```bash
+./build-strata-spark-docker.sh                 # -> strata:spark-full (Dockerfile.strata.spark)
+docker compose --profile strata up -d strata
+```
+
+The service is opt-in because a Qwen3.8-Flash-Next pack plus its 28.8 GB PLE table needs
+~80-100 GB of the Spark's unified memory. It reads the IQ3_XXS GGUF already in the Hugging Face
+cache (`STRATA_MODEL_PATH` overrides it) and prepares the pack into the `strata-data` volume on
+first start - no re-download.
+
+The 268 MB Looped adapter is a `user_args` entry of the run config the Terminal writes
+(`/data/install/strata-<model>.json`) - add it after the first start and restart:
+
+```json
+"user_args": ["--loop-adapter", "/models/huggingface/hub/models--alesha-pro--Looped-Qwen3.8-Flash-Next/snapshots/6dd1db3e9e66ae80e29cfc816f604cc0960e0cec/ckpt_final.safetensors", "--loop-passes", "2"]
+```
+
+`T = 2` repeats the recurrent core (measured on an RTX 3090: ~30% less decode throughput,
+not measured on the Spark yet); `--loop-passes 1` is the stock `T = 1` path.
+
 
 ## Models Supported
 
@@ -148,6 +177,7 @@ Router config is generated in `~/.claude-code-router/config.json`.
 | vLLM | <http://127.0.0.1:30001> |
 | SGLang | <http://127.0.0.1:30000> |
 | MAX | <http://127.0.0.1:8100> |
+| Strata | <http://127.0.0.1:30004> |
 | Vibe Kanban | <http://127.0.0.1:8888> |
 | Seer | <http://127.0.0.1:8889> |
 | Aider Desk | <http://127.0.0.1:24337> |
@@ -159,6 +189,7 @@ Router config is generated in `~/.claude-code-router/config.json`.
 - `download-hf-models.sh` - Download models from Hugging Face
 - `build-vllm-cuda13-docker.sh` - Build vLLM Docker image
 - `build-llama.cpp-cuda13-docker.sh` - Build llama.cpp Docker image
+- `build-strata-spark-docker.sh` - Build the Strata DGX Spark engine image (`strata:spark-full`)
 - `install-code-agents.sh` - Install code agent tools
 
 ## License

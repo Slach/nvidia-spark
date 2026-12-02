@@ -16,8 +16,9 @@ elif [[ "vllm" == "${AGENT_INFERENCE_SERVER}" ]]; then
   export ANTHROPIC_BASE_URL=http://127.0.0.1:30001/
 elif [[ "paroquant" == "${AGENT_INFERENCE_SERVER}" ]]; then
   export ANTHROPIC_BASE_URL=http://127.0.0.1:30002/
+elif [[ "strata" == "${AGENT_INFERENCE_SERVER}" ]]; then
+  export ANTHROPIC_BASE_URL=http://127.0.0.1:${STRATA_HTTP_PORT:-30004}/
 fi
-
 export ANTHROPIC_MODEL="${AGENT_MAIN_MODEL}" 
 export ANTHROPIC_API_KEY=dummy 
 

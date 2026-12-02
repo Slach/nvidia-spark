@@ -569,6 +569,53 @@ services:
       - ./docker/b4:/etc/b4
     command: ["--config", "/etc/b4/b4.json"]
     restart: unless-stopped
+
+  strata:
+    # Strata CUDA engine for the GB10 (sm_121) + its Terminal (CLI, OpenAI/Anthropic server).
+    # Build: ./build-strata-spark-docker.sh - context is the alesha-pro/Strata fork checkout,
+    # see Dockerfile.strata.spark. Opt-in profile: it loads ~100 GB of unified memory.
+    image: ${STRATA_IMAGE:-strata:spark-full}
+    profiles: ["strata"]
+    ports:
+      - "127.0.0.1:${STRATA_HTTP_PORT:-30004}:8080"
+    volumes:
+      - ${HOME}/.cache/huggingface:/models/huggingface:ro
+      - strata-data:/data
+    environment:
+      # IQ3_XXS is already in the HF cache; the Terminal prepares the pack from the GGUF
+      # on first start (writes to /data) instead of downloading the model again
+      - MODEL=${STRATA_MODEL:-IQ3_XXS}
+      - FAMILY=${STRATA_FAMILY:-qwen}
+      - MODEL_PATH=${STRATA_MODEL_PATH:-/models/huggingface/hub/models--ISTA-DASLab--Qwen3.8-Flash-Next-GSQ-RCO-GGUF/snapshots/ed59f92082b1e93c0e96d60a8b11aab089b52f09/IQ3_XXS}
+      - CONTEXT=${STRATA_CONTEXT:-65536}
+      - PARALLEL=${STRATA_PARALLEL:-4}
+      - KV=${STRATA_KV:-int8}
+      - API_KEY=${STRATA_API_KEY:-}
+      # the Looped adapter is a user arg of the run config the Terminal writes
+      # (/data/install/strata-<model>.json), e.g.
+      #   "user_args": ["--loop-adapter", "/data/loop-adapter/ckpt_final.safetensors", "--loop-passes", "2"]
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    shm_size: 2g
+    stop_grace_period: 2m
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [ gpu ]
+    networks:
+      - spark-network
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:8080/health" ]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 600s
+
 # docker network create spark-network
 networks:
   spark-network:
@@ -577,3 +624,4 @@ networks:
 volumes:
   aider-desk-data:
   vllm-cache:
+  strata-data:
