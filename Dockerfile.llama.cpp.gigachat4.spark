@@ -1,0 +1,121 @@
+# llama.cpp for GigaChat 4 (ai-sage/GigaChat4-37B-A4B).
+# Same build as Dockerfile.llama.cpp.spark - the only difference is where the source comes from:
+# GigaChat 4 support is llama.cpp PR #32767 (https://github.com/ggml-org/llama.cpp/pull/32767),
+# still OPEN upstream (2026-12-01), so there is no release tag with the gigachat4 arch.
+# build-llama.cpp-gigachat4-cuda13-docker.sh checks out the PR head and tags llama.cpp:gigachat4-spark.
+ARG UBUNTU_VERSION=24.04
+# This needs to generally match the container host's environment.
+ARG CUDA_VERSION=13.3.1
+# Target the CUDA build image
+ARG BASE_CUDA_DEV_CONTAINER=nvidia/cuda:${CUDA_VERSION}-devel-ubuntu${UBUNTU_VERSION}
+
+ARG BASE_CUDA_RUN_CONTAINER=nvidia/cuda:${CUDA_VERSION}-runtime-ubuntu${UBUNTU_VERSION}
+
+FROM ${BASE_CUDA_DEV_CONTAINER} AS build
+
+# CUDA architecture for GB10 (Blackwell, compute 12.1)
+# The 'a' suffix is added automatically by llama.cpp's cmake for Blackwell FP4 tensor cores.
+ARG CUDA_DOCKER_ARCH=121
+
+# Extra cmake options (unused for this stock-style build, kept for parity with the generic Dockerfile)
+ARG CMAKE_EXTRA_ARGS=""
+ARG NEED_GO=0
+
+RUN apt-get update && \
+    apt-get install -y build-essential cmake python3 python3-pip git libcurl4-openssl-dev libgomp1 && \
+    if [ "${NEED_GO}" = "1" ]; then apt-get install -y golang-go; fi && \
+    rm -rf /var/lib/apt/lists/*
+
+RUN ln -s /usr/local/cuda-13.3/targets/sbsa-linux/lib/stubs/libcuda.so /usr/local/cuda-13.3/targets/sbsa-linux/lib/stubs/libcuda.so.1
+
+ENV LD_LIBRARY_PATH=/usr/local/cuda-13.3/targets/sbsa-linux/lib/stubs:$LD_LIBRARY_PATH
+
+WORKDIR /app
+
+
+COPY . .
+
+# Force target CUDA architecture (required in Docker where no GPU is available for native detection).
+# GGML_NATIVE=OFF prevents cmake from trying -arch=native which fails without a GPU.
+# cmake regex in ggml-cuda/CMakeLists.txt converts 121 -> 121a automatically for Blackwell.
+# LLAMA_USE_PREBUILT_UI=OFF per the GigaChat 4 model card: the web-UI asset download from the
+# ggml-org HF bucket fails inside this build (sha256 fetch error, 2026-12-01) and the API
+# server does not need the bundled UI.
+RUN cmake -B build -DGGML_CUDA=ON -DGGML_CUDA_GRAPHS=ON -DGGML_CUDA_FORCE_MMQ=ON -DGGML_CUDA_NCCL=OFF -DGGML_NATIVE=OFF -DLLAMA_CURL=ON -DLLAMA_USE_PREBUILT_UI=OFF -DCMAKE_CUDA_ARCHITECTURES="${CUDA_DOCKER_ARCH}" ${CMAKE_EXTRA_ARGS} && \
+    cmake --build build --config Release -j$(nproc)
+
+
+RUN mkdir -p /app/lib && \
+    find build -name "*.so*" -exec cp -P {} /app/lib \;
+
+RUN mkdir -p /app/full \
+    && cp build/bin/* /app/full \
+    && cp *.py /app/full \
+    && cp -r gguf-py /app/full \
+    && cp -r requirements /app/full \
+    && cp requirements.txt /app/full \
+    && cp .devops/tools.sh /app/full/tools.sh
+
+## Base image
+FROM ${BASE_CUDA_RUN_CONTAINER} AS base
+
+RUN apt-get update \
+    && apt-get install -y libgomp1 curl \
+    && apt autoremove -y \
+    && apt clean -y \
+    && rm -rf /tmp/* /var/tmp/* \
+    && find /var/cache/apt/archives /var/lib/apt/lists -not -name lock -type f -delete \
+    && find /var/cache -type f -delete
+
+COPY --from=build /app/lib/ /app
+
+### Full
+FROM base AS full
+
+COPY --from=build /app/full /app
+
+WORKDIR /app
+
+RUN apt-get update \
+    && apt-get install -y \
+    git \
+    python3 \
+    python3-pip \
+    pipx \
+    && pipx ensurepath \
+    && pipx install uv \
+    && ~/.local/bin/uv pip install --system --break-system-packages --upgrade pip setuptools wheel \
+    && ~/.local/bin/uv pip install --system --break-system-packages -r requirements/requirements-convert_legacy_llama.txt \
+    && ~/.local/bin/uv pip install --system --break-system-packages -r requirements/requirements-compare-llama-bench.txt \
+    && ~/.local/bin/uv pip install --system --break-system-packages -r requirements/requirements-tool_bench.txt \
+    && ~/.local/bin/uv pip install --system --break-system-packages -r requirements.txt \
+    && apt autoremove -y \
+    && apt clean -y \
+    && rm -rf /tmp/* /var/tmp/* \
+    && find /var/cache/apt/archives /var/lib/apt/lists -not -name lock -type f -delete \
+    && find /var/cache -type f -delete
+
+
+ENTRYPOINT ["/app/tools.sh"]
+
+### Light, CLI only
+FROM base AS light
+
+COPY --from=build /app/full/llama-cli /app
+
+WORKDIR /app
+
+ENTRYPOINT [ "/app/llama-cli" ]
+
+### Server, Server only
+FROM base AS server
+
+ENV LLAMA_ARG_HOST=0.0.0.0
+
+COPY --from=build /app/full/llama-server /app
+
+WORKDIR /app
+
+HEALTHCHECK CMD [ "curl", "-f", "http://localhost:8080/health" ]
+
+ENTRYPOINT [ "/app/llama-server" ]

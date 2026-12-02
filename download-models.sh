@@ -41,6 +41,14 @@ hf download --max-workers=$(nproc) bartowski/Altworld_Hemmingway-1-GGUF --includ
 # text-only (no mmproj), quants need llama.cpp b11969+
 hf download --max-workers=$(nproc) bartowski/HemmingwayAI_Hemmingway-1.5-GGUF --include "*Q4_K_M*"
 
+# GigaChat 4 37B-A4B (Sber): hybrid MoE 37B total / 4B active, 32 layers = 24 GatedDeltaNet
+# + 8 sparse-attention (DSA over MLA, 2048 tokens selected per query), 192 routed + 1 shared
+# expert top-8, 1M ctx native, recurrent MTP drafter embedded, instant/reasoning in one
+# checkpoint (chat_template_kwargs.reasoning), noncommercial license for individuals.
+# needs llama.cpp PR #32767 (open 2026-12-01) - stock release build cannot load gigachat4 arch
+# card https://huggingface.co/ai-sage/GigaChat4-37B-A4B-GGUF (Q4_K_M single 23.3GB file)
+hf download --max-workers=$(nproc) ai-sage/GigaChat4-37B-A4B-GGUF --include "GigaChat4-37B-A4B-Q4_K_M/*.gguf"
+
 # ShapeLearn per-tensor hybrid quants of Qwen3.8-27B, MTP head embedded in every GGUF
 # IQ4_XS-3.84bpw = GPU-5 (13.1GB), best quality of the release; mmproj-bf16 for vision
 # hf download --max-workers=$(nproc) byteshape/Qwen3.8-27B-GGUF --include "*IQ4*" --include "*mmproj*"
@@ -136,7 +144,9 @@ hf download --max-workers=$(nproc) unsloth/NVIDIA-Nemotron-3.5-Lightning-30B-A3B
 # nemotron_h_moe Mamba-hybrid MoE, mixed IQ2_XXS/NVFP4/Q8_0 expert quants + Q8_0-edited 128 tensors,
 # Q8_0-edited closer to NVIDIA original than F16-edited (KLD 0.019 vs 0.154), text-only, no MTP, needs llama.cpp b11681+
 # card https://huggingface.co/webmp3/Sakura-Nemotron-3.5-Bolt-74B-A9B-24GB-Uncensored-GGUF
-hf download --max-workers=$(nproc) webmp3/Sakura-Nemotron-3.5-Bolt-74B-A9B-24GB-Uncensored-GGUF --include "*Q8_0*"
+# removed 2026-12-02 (obsolete), cache cleaned
+# hf download --max-workers=$(nproc) webmp3/Sakura-Nemotron-3.5-Bolt-74B-A9B-24GB-Uncensored-GGUF --include "*Q8_0*"
+hf cache rm -y model/webmp3/Sakura-Nemotron-3.5-Bolt-74B-A9B-24GB-Uncensored-GGUF
 
 # DavidAU Qwen3-48B-A4B-Savant-Commander-Distill-12X (Qwen3 MoE 48B, 12X expert-expanded
 # distill + Closed-Open-Heretic uncensoring), Q4_K_M 20.4GB, no MTP head -> plain decode
@@ -172,13 +182,22 @@ hf download --max-workers=$(nproc) a4lg/Qwen3.5-35B-A3B-MTP-ONLY-GGUF --include=
 hf download --max-workers=$(nproc) juan1995-dev/Qwen3.5-35B-A3B-mmproj-BF16-GGUF
 hf download --max-workers=$(nproc) froggeric/Qwen-Fixed-Chat-Templates
 
-hf download --max-workers=$(nproc) unsloth/gemma-4-31B-it-qat-GGUF
-hf download --max-workers=$(nproc) unsloth/gemma-4-12B-it-qat-GGUF
-hf download --max-workers=$(nproc) unsloth/gemma-4-26B-A4B-it-qat-GGUF
-hf download --max-workers=$(nproc) yuxinlu1/gemma-4-12B-coder-fable5-composer2.5-v1-GGUF --include="*Q8*"
-hf download --max-workers=$(nproc) mradermacher/Gemma-4-Novelist-31B-i1-GGUF --include="*Q4_K_M*"
-hf download --max-workers=$(nproc) unsloth/Qwen3.6-27B-MTP-GGUF  --include="*UD-Q4_K_XL*" --include="*mmproj*"
-hf download --max-workers=$(nproc) unsloth/Qwen3.6-35B-A3B-MTP-GGUF --include="*UD-Q4_K_XL*" --include="*mmproj*"
+# gemma4 removed 2026-12-02 (user decision), cache cleaned
+# hf download --max-workers=$(nproc) unsloth/gemma-4-31B-it-qat-GGUF
+hf cache rm -y model/unsloth/gemma-4-31B-it-qat-GGUF
+# gemma-4-12B ini section commented (looks stupid, acceptance 0.5) - cache cleaned 2026-12-01
+# hf download --max-workers=$(nproc) unsloth/gemma-4-12B-it-qat-GGUF
+hf cache rm -y model/unsloth/gemma-4-12B-it-qat-GGUF
+# hf download --max-workers=$(nproc) unsloth/gemma-4-26B-A4B-it-qat-GGUF
+hf cache rm -y model/unsloth/gemma-4-26B-A4B-it-qat-GGUF
+# yuxinlu1 gemma-4-12B-coder-fable5: no ini section, cache cleaned 2026-12-01
+# hf download --max-workers=$(nproc) yuxinlu1/gemma-4-12B-coder-fable5-composer2.5-v1-GGUF --include="*Q8*"
+# removed 2026-12-02 (gemma4 dropped), cache cleaned
+# hf download --max-workers=$(nproc) mradermacher/Gemma-4-Novelist-31B-i1-GGUF --include="*Q4_K_M*"
+hf cache rm -y model/mradermacher/Gemma-4-Novelist-31B-i1-GGUF
+# obsolete Qwen3.6 (superseded by Qwen3.8), cache cleaned 2026-12-02
+# hf download --max-workers=$(nproc) unsloth/Qwen3.6-27B-MTP-GGUF  --include="*UD-Q4_K_XL*" --include="*mmproj*"
+# hf download --max-workers=$(nproc) unsloth/Qwen3.6-35B-A3B-MTP-GGUF --include="*UD-Q4_K_XL*" --include="*mmproj*"
 # empero-ai/Qwen3.8-35B-A3B-Distill = Qwen3.8 frontier distill into Qwen3.6-35B-A3B MoE arch
 # (30 Gated DeltaNet + 10 full-attn layers, 256 experts top-8), reasoning model, vision inherited from Qwen3.6 base
 # block_count=41 = 40 trunk + 1 full MTP block (blk.40 own attn+MoE + nextn.* tensors) -> embedded draft-mtp works,
@@ -220,6 +239,7 @@ hf cache rm -y model/danielcherubini/Qwen3.5-DeltaCoder-9B-GGUF
 hf cache rm -y model/mradermacher/Nemotron-Cascade-2-30B-A3B-i1-GGUF
 hf cache rm -y model/Exil01/Qwen3.5-35B-Uncensored-YaRN-1M
 hf cache rm -y model/Ex0bit/Qwen3.5-122B-A10B-PRISM-LITE-GGUF
+# Ex0bit PRISM-PRO GGUF: no ini section, cache cleaned 2026-12-01 (was models--Ex0bit--Qwen3.5-122B-A10B-PRISM-PRO-GGUF)
 hf cache rm -y model/unsloth/gemma-4-31B-it-GGUF
 hf cache rm -y model/OpenMOSE/Qwen3.5-REAP-97B-A10B-GGUF
 hf cache rm -y model/Exil01/Qwen3.5-27B-Opus-v2-YaRN-1M
@@ -262,22 +282,39 @@ hf cache rm -y model/t-tech/T-pro-it-2.1-GGUF
 # chisel-nvfp4-dflash2-replay recipe (https://github.com/yuanlin2004/chisel-spark-recipes),
 # 65.1 t/s decode on DGX Spark: unsloth NVFP4 target 13GB + Chisel DFlash2 NVFP4 drafter 1.3GB
 # vllm:chisel image + docker/vllm-configs/qwen3.8-27b-chisel-nvfp4.yaml
-hf download --max-workers=$(nproc) unsloth/Qwen3.8-27B-NVFP4
-hf download --max-workers=$(nproc) yuanlin2004/Qwen3.8-27B-Chisel-DFlash2-NVFP4-drafter
+# removed 2026-12-02: chisel draft vocab is English-only (ASCII), Russian draft
+# acceptance collapses - upstream issue https://github.com/yuanlin2004/chisel-spark-recipes/issues/1
+# (details: https://github.com/bidual/awesome-dgx-spark/issues/12) ;
+# cache cleaned, vllm config yaml kept
+# hf download --max-workers=$(nproc) unsloth/Qwen3.8-27B-NVFP4
+hf cache rm -y model/unsloth/Qwen3.8-27B-NVFP4
+# removed 2026-12-02 (obsolete), cache cleaned - vllm config yaml kept
+# hf download --max-workers=$(nproc) yuanlin2004/Qwen3.8-27B-Chisel-DFlash2-NVFP4-drafter
+hf cache rm -y model/yuanlin2004/Qwen3.8-27B-Chisel-DFlash2-NVFP4-drafter
 # Recursive Flint for vLLM (vllm/vllm-openai:flint-arm64-cu130 image, vllm PR #62938):
 # NVFP4 GGUF 23GB runs W4A16 via Marlin on GB10/sm_120 (custom SM100 kernels don't apply),
 # config+tokenizer come from the BF16 repo (--hf-config-path/--tokenizer RecursiveSI/flint)
-hf download --max-workers=$(nproc) RecursiveSI/flint-nvfp4-gguf
+# flint-nvfp4-gguf: cache cleaned 2026-12-02 (config dormant, image dies on weight load; re-download if vllm PR #62938 gets fixed)
+# hf download --max-workers=$(nproc) RecursiveSI/flint-nvfp4-gguf
 hf download --max-workers=$(nproc) RecursiveSI/flint --include "*.json" --include "*.jinja" --include "sglang/*"
 # https://github.com/MiaAI-Lab/Qwen3.8-Flash-Next-Single-DGX-Spark single DGX Spark recipe
 # needs patches from MiaAI-Lab repo + packed PLE table (~27GB extra, built on first launch)
 # hf download --max-workers=$(nproc) Mia-AiLab/Qwen3.8-Flash-Next-NVFP4
 hf cache rm -y model/Mia-AiLab/Qwen3.8-Flash-Next-NVFP4
-hf download --max-workers=$(nproc) AEON-7/Qwen3.6-27B-AEON-Ultimate-Uncensored-Multimodal-NVFP4-MTP-XS
-hf download --max-workers=$(nproc) z-lab/Qwen3.6-27B-DFlash
+# obsolete Qwen3.6/3.5 batch removed 2026-12-02 (user decision)
+hf cache rm -y model/AEON-7/Qwen3.6-27B-AEON-Ultimate-Uncensored-Multimodal-NVFP4-MTP-XS
+hf cache rm -y model/z-lab/Qwen3.6-27B-DFlash
+hf cache rm -y model/z-lab/Qwen3.6-35B-A3B-DFlash
+hf cache rm -y model/Qwen/Qwen3.6-35B-A3B-FP8
+hf cache rm -y model/RedHatAI/Qwen3.6-35B-A3B-NVFP4
+hf cache rm -y model/nvidia/Qwen3.6-35B-A3B-NVFP4
+hf cache rm -y model/unsloth/Qwen3.6-27B-MTP-GGUF
+hf cache rm -y model/unsloth/Qwen3.6-35B-A3B-MTP-GGUF
+# hf download --max-workers=$(nproc) AEON-7/Qwen3.6-27B-AEON-Ultimate-Uncensored-Multimodal-NVFP4-MTP-XS
+# hf download --max-workers=$(nproc) z-lab/Qwen3.6-27B-DFlash
 # hf download --max-workers=$(nproc) AEON-7/Qwen3.6-35B-A3B-heretic-NVFP4
 hf cache rm -y model/AEON-7/Qwen3.6-35B-A3B-heretic-NVFP4
-hf download --max-workers=$(nproc) z-lab/Qwen3.6-35B-A3B-DFlash
+# hf download --max-workers=$(nproc) z-lab/Qwen3.6-35B-A3B-DFlash
 hf cache rm -y model/nvidia/NVIDIA-Nemotron-Labs-3-Puzzle-75B-A9B-NVFP4
 
 # Ricursive Ripple-65B-Preview (dense 65B, 80 layers = 4 SWA-1024 + 1 NoPE full-attn per 5,
@@ -287,8 +324,11 @@ hf cache rm -y model/nvidia/NVIDIA-Nemotron-Labs-3-Puzzle-75B-A9B-NVFP4
 # native vLLM support via vllm PR #65745 (merged 2026-11-05, needs vllm >= 0.33.0 nightly;
 # no trust-remote-code - RicursiveConfig is built-in), official recipe recipes/models/ricursiveAI/
 # config docker/vllm-configs/ripple-65b-preview-nvfp4.yaml
-hf download --max-workers=$(nproc) ricursiveAI/Ripple-65B-Preview-NVFP4
-hf download --max-workers=$(nproc) ricursiveAI/Ripple-65B-Preview-DFlash2
+# removed 2026-12-02 (user decision), cache cleaned - vllm config yaml kept
+# hf download --max-workers=$(nproc) ricursiveAI/Ripple-65B-Preview-NVFP4
+# hf download --max-workers=$(nproc) ricursiveAI/Ripple-65B-Preview-DFlash2
+hf cache rm -y model/ricursiveAI/Ripple-65B-Preview-NVFP4
+hf cache rm -y model/ricursiveAI/Ripple-65B-Preview-DFlash2
 
 # KRAFTON Raon-1-mini (28.8B MoE, 4.3B active = 6 routed + 1 shared of 128 experts, 25 layers =
 # 18 Raon Delta Attention + 7 gated MLA, NoPE, 262K ctx), NVFP4 checkpoint 17.5GB + DFlash2
@@ -303,8 +343,11 @@ hf download --max-workers=$(nproc) KRAFTON/Raon-1-mini-dflash2
 hf cache rm -y model/poolside/Laguna-S-2.1-NVFP4
 hf cache rm -y model/poolside/Laguna-S-2.1-DFlash-NVFP4
 # 256k context
-hf download --max-workers=$(nproc) nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4
-hf download --max-workers=$(nproc) nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4-DSpark
+# hf download --max-workers=$(nproc) nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4
+hf cache rm -y model/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4
+# removed 2026-12-02 (NVFP4 path dropped), cache cleaned - vllm config yaml kept
+# hf download --max-workers=$(nproc) nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4-DSpark
+hf cache rm -y model/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4-DSpark
 # 1-3 t/s generation, why so slow? - dead experiment, cache cleaned 2026-11-09
 # hf download --max-workers=$(nproc) nvidia/Gemma-4-31B-IT-NVFP4
 hf cache rm -y model/nvidia/Gemma-4-31B-IT-NVFP4
@@ -315,11 +358,11 @@ hf cache rm -y model/Inferact/Muse-Glimmer-30B-NVFP4-W4A4
 
 
 # https://github.com/Avarok-Cybersecurity/atlas/issues/106
-hf download --max-workers=$(nproc) Qwen/Qwen3.6-35B-A3B-FP8
+# hf download --max-workers=$(nproc) Qwen/Qwen3.6-35B-A3B-FP8
 # https://github.com/Avarok-Cybersecurity/atlas/issues/106
-hf download --max-workers=$(nproc) RedHatAI/Qwen3.6-35B-A3B-NVFP4 --exclude="*score*" --exclude="*eval_ever*"
+# hf download --max-workers=$(nproc) RedHatAI/Qwen3.6-35B-A3B-NVFP4 --exclude="*score*" --exclude="*eval_ever*"
 # https://github.com/Avarok-Cybersecurity/atlas/issues/107
-hf download --max-workers=$(nproc) nvidia/Qwen3.6-35B-A3B-NVFP4
+# hf download --max-workers=$(nproc) nvidia/Qwen3.6-35B-A3B-NVFP4
 hf cache rm -y model/Qwen/Qwen3.5-35B-A3B-FP8
 hf cache rm -y model/Qwen/Qwen3.5-27B-FP8
 # hf download --max-workers=$(nproc) selimaktas/Qwen3.5-27B-Claude-4.6-Opus-Reasoning-Distilled-v2-NVFP4A16
@@ -336,9 +379,13 @@ hf cache rm -y model/ig1/Qwen3-Next-80B-A3B-Instruct-NVFP4
 # hf download --max-workers=$(nproc) cyankiwi/GLM-4.7-Flash-AWQ-8bit
 hf cache rm -y model/cyankiwi/GLM-4.7-Flash-AWQ-8bit
 # vLLM only - require polarquant
-hf download --max-workers=$(nproc) caiovicentino1/Qwopus3.5-27B-v3-PolarQuant-Q5
+# removed 2026-12-02 (obsolete Qwen3.5), cache cleaned - vllm config yaml kept
+# hf download --max-workers=$(nproc) caiovicentino1/Qwopus3.5-27B-v3-PolarQuant-Q5
+hf cache rm -y model/caiovicentino1/Qwopus3.5-27B-v3-PolarQuant-Q5
 # vLLM only - require paroquant
-hf download --max-workers=$(nproc) z-lab/gemma-4-31B-it-PARO
+# removed 2026-12-02 (obsolete), cache cleaned - vllm config yaml kept
+# hf download --max-workers=$(nproc) z-lab/gemma-4-31B-it-PARO
+hf cache rm -y model/z-lab/gemma-4-31B-it-PARO
 
 # hf download --max-workers=$(nproc) unsloth/Qwen3-Next-80B-A3B-Instruct-bnb-4bit
 hf cache rm -y model/unsloth/Qwen3-Next-80B-A3B-Instruct-bnb-4bit
@@ -372,8 +419,11 @@ hf cache rm -y model/juanml82/Huihui-Qwen3-Next-80B-A3B-Thinking-abliterated-ggu
 hf cache rm -y model/bartowski/Nanbeige_Nanbeige4-3B-Thinking-2511-GGUF
 
 ## embedding models
-hf download --max-workers=$(nproc) endyjasmi/Qwen3-Embedding-8B-Q4_K_M-GGUF
-hf download --max-workers=$(nproc) aiteza/Qwen3-VL-Embedding-8B-GGUF
+# ini section [endyjasmi/Qwen3-Embedding-8B] commented - cache cleaned 2026-12-01
+# hf download --max-workers=$(nproc) endyjasmi/Qwen3-Embedding-8B-Q4_K_M-GGUF
+hf cache rm -y model/endyjasmi/Qwen3-Embedding-8B-Q4_K_M-GGUF
+# aiteza Qwen3-VL-Embedding-8B: no ini section, cache cleaned 2026-12-01
+# hf download --max-workers=$(nproc) aiteza/Qwen3-VL-Embedding-8B-GGUF
 hf download --max-workers=$(nproc) sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
 
 # decision system1 models
@@ -383,18 +433,20 @@ hf download --max-workers=$(nproc) sentence-transformers/paraphrase-multilingual
 # needs llama.cpp with server-decision.cpp (image llama.cpp:spark-full rebuilt from b12360 2026-11-13)
 # laya = convaiinnovations/laya (BERT-like), 0.42GB Q8_0, up to 255 choice options,
 #   whole prompt evaluated in ONE ubatch -> ubatch-size must cover the full prompt
-hf download --max-workers=$(nproc) ggml-org/Laya-GGUF --include "*Q8_0*"
+# ai-games uses LiquidAI/d1-2B (compose default LLM_DECISION_MODEL) - ggml-org sections commented, cache cleaned 2026-12-02
+# hf download --max-workers=$(nproc) ggml-org/Laya-GGUF --include "*Q8_0*"
 # julia-1 = SupersonicLabs/Julia-1, smallest one, 0.16GB Q8_0
 # DOESN'T LOAD in stock llama.cpp (checked b12202/b12360): "metaspace prepend_scheme 'always'
-# is not supported for BPE vocab" - kept in cache, ini section commented until upstream fix
-hf download --max-workers=$(nproc) ggml-org/Julia-1-GGUF --include "*Q8_0*"
+# is not supported for BPE vocab" - ini section commented until upstream fix, cache cleaned 2026-12-01
+# hf download --max-workers=$(nproc) ggml-org/Julia-1-GGUF --include "*Q8_0*"
+hf cache rm -y model/ggml-org/Julia-1-GGUF
 # lev = interfaze-ai/lev (Qwen3.5-4B base), zero-shot classification, 4.17GB Q8_0
-hf download --max-workers=$(nproc) ggml-org/lev-GGUF --include "*Q8_0*"
+# hf download --max-workers=$(nproc) ggml-org/lev-GGUF --include "*Q8_0*"
 # openjev = openjev/openjev, MULTIMODAL decision model (vision via mmproj, CC BY-NC 4.0 - non-commercial),
 #   26.6GB Q8_0 + mmproj 0.59GB, up to 52 choice options
-hf download --max-workers=$(nproc) ggml-org/OpenJev-GGUF --include "*Q8_0*"
+# hf download --max-workers=$(nproc) ggml-org/OpenJev-GGUF --include "*Q8_0*"
 # kev-4b = jaredpalmer/kev-4b (Qwen3.5-4B-Base), text classification, 4.18GB Q8_0
-hf download --max-workers=$(nproc) ggml-org/Kev-4B-GGUF --include "*Q8_0*"
+# hf download --max-workers=$(nproc) ggml-org/Kev-4B-GGUF --include "*Q8_0*"
 # d1-2b = LiquidAI/d1-2B (LFM3-VL-2B hybrid conv/attention), MULTIMODAL decision model
 #   (text+images, mmproj for vision), 128k ctx (reliable to ~64k), 1.85GB Q8_0 + mmproj 0.20GB
 hf download --max-workers=$(nproc) LiquidAI/d1-2B-GGUF --include "*Q8_0*"
