@@ -36,18 +36,10 @@ COPY . .
 # Force target CUDA architecture (required in Docker where no GPU is available for native detection).
 # GGML_NATIVE=OFF prevents cmake from trying -arch=native which fails without a GPU.
 # cmake regex in ggml-cuda/CMakeLists.txt converts 121 -> 121a automatically for Blackwell.
-# FlashAttention quant kernels (2026-12-05): FA=ON with a fixed FA_QUANTS whitelist
-# (q4_0-q4_0;q8_0-q8_0;f16-f16;bf16-bf16 - upstream default also has f8_e4m3-f8_e4m3),
-# ALL_QUANTS=OFF compiles only the listed combinations (smaller/faster build).
-# MMQ OFF + FORCE_CUBLAS OFF = let ggml pick per-quant between MMQ and cuBLAS at runtime
-# (was GGML_CUDA_FORCE_MMQ=ON)
-RUN cmake -B build -DGGML_CUDA=ON -DGGML_CUDA_GRAPHS=ON -DGGML_CUDA_NCCL=OFF -DGGML_NATIVE=OFF -DLLAMA_CURL=ON -DCMAKE_CUDA_ARCHITECTURES="${CUDA_DOCKER_ARCH}" \
-    -DGGML_CUDA_FA=ON \
-    -DGGML_CUDA_FA_ALL_QUANTS=OFF \
-    -DGGML_CUDA_FA_QUANTS="q4_0-q4_0;q8_0-q8_0;f16-f16;bf16-bf16" \
-    -DGGML_CUDA_FORCE_CUBLAS=OFF \
-    -DGGML_CUDA_FORCE_MMQ=OFF \
-    ${CMAKE_EXTRA_ARGS} && \
+# FA quant whitelist options reverted 2026-12-07: A/B on Qwen4-35B-A3B (both UD-Q4_K_XL
+# and Chungulus Q8_0) showed no gain vs FORCE_MMQ=ON (within noise) - see .env benchmark
+# notes. Back to the proven default.
+RUN cmake -B build -DGGML_CUDA=ON -DGGML_CUDA_GRAPHS=ON -DGGML_CUDA_FORCE_MMQ=ON -DGGML_CUDA_NCCL=OFF -DGGML_NATIVE=OFF -DLLAMA_CURL=ON -DCMAKE_CUDA_ARCHITECTURES="${CUDA_DOCKER_ARCH}" ${CMAKE_EXTRA_ARGS} && \
     cmake --build build --config Release -j$(nproc)
 
 
