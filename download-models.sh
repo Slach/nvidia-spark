@@ -541,3 +541,7 @@ done
 # configs: docker/sglang-configs/qwen4-35b-a3b-nvfp4.yaml + docker/vllm-configs/qwen4-35b-a3b-nvfp4.yaml
 hf download --max-workers=$(nproc) RadixArk/Qwen4-35B-A3B-NVFP4
 hf download --max-workers=$(nproc) local-inference-lab/Qwen4-35B-A3B-NVFP4
+# Chungulus Q8_0 removed 2026-12-07 (60GB): A/B on GB10 (FA q8_0-q8_0 whitelist build vs
+# FORCE_MMQ build, identical args, uncached 7.4k prompt) showed NO gain - prefill 1700-1749
+# vs 1681-1718 t/s, decode 50.7 vs 49.3-50.7 t/s, within noise. Q8_0 has no embedded MTP.
+# hf download --max-workers=$(nproc) Chungulus/Qwen4-35B-A3B-Q8_0-GGUF --include "*.gguf"
