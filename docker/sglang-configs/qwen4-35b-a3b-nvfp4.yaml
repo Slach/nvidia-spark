@@ -1,0 +1,38 @@
+# RadixArk/Qwen4-35B-A3B-NVFP4 (ModelOpt "experts-only NVFP4 W4A4 + FP8 PLE", 46.9GB / 11 shards)
+# Qwen4 hybrid sparse MoE: 40 layers = 30 Gated DeltaNet + 10 Qwen Sparse Attention,
+# 256 routed experts top-8 + 1 shared, 4-stream gated residual hyper-connections,
+# 128-shard FP8 PLE n-gram embedding, BF16 vision encoder + BF16 native MTP layer
+# (NEXTN, 2.88 avg accept length on GSM8K), 1M ctx native, multimodal.
+# card https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4 (validated on 2x GB300 tp=2;
+# here: single GB10, tp=1, context trimmed to fit 128GB unified memory)
+# serving: image lmsysorg/sglang:qwen4-arm64, SGLANG_CONFIG=qwen4-35b-a3b-nvfp4,
+# SGLANG_MODEL=RadixArk/Qwen4-35B-A3B-NVFP4 (compose passes it on the argv, overrides
+# the informational model-path below)
+model-path: RadixArk/Qwen4-35B-A3B-NVFP4
+trust-remote-code: true
+# native ctx = 1048576. Memory-fit ladder 2026-12-04: try 1M, step down 512k -> 256k on
+# OOM (fp8 QSA indexer, 10 full-attn layers; GDN layers keep fixed recurrent state)
+context-length: 262144
+# weights ~47GB of 128GB unified -> 0.85 leaves the rest for KV + activation
+mem-fraction-static: 0.85
+# card flags (GB10 = Blackwell sm_121, same family as the validated GB300)
+qsa-indexer-dtype: fp8_e4m3
+linear-attn-prefill-backend: flashinfer
+linear-attn-decode-backend: flashinfer
+mamba-ssm-dtype: bfloat16
+# native MTP speculative decoding (NEXTN), card recipe - best sglang result on GB10
+speculative-algorithm: NEXTN
+speculative-num-steps: 3
+speculative-eagle-topk: 1
+speculative-num-draft-tokens: 4
+# v2 2026-12-07 DFlash2 (filliptm recipe): FAILED on GB10/sm_121 - draft acceptance 0.07-0.08
+# (0.44+ on SM120), decode 42-47 t/s < NEXTN 50.7 - verification kernel broken on sm_121?
+# speculative-algorithm: DFLASH
+# speculative-draft-model-path: RadixArk/Qwen4-35B-A3B-Dflash2
+# speculative-num-draft-tokens: 8
+# speculative-draft-kv-cache-dtype: bf16
+# speculative-use-block-verification: true
+# moe-runner-backend: flashinfer_cutlass (kept OFF: bench with NEXTN unchanged 50-52 t/s)
+# compose argv defaults are overridden via .env for this model (qwen4 parsers)
+# SGLANG_REASONING_PARSER=qwen4
+# SGLANG_TOOL_CALL_PARSER=qwen4

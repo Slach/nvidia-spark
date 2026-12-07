@@ -1,0 +1,31 @@
+# local-inference-lab/Qwen4-35B-A3B-NVFP4 (ModelOpt mixed NVFP4/MXFP8/FP8, ~45.7GB total:
+# 23.4GB GPU weights + 19.1GB FP8 PLE n-gram table), Qwen4 MoE multimodal, 1M ctx native,
+# native MTP speculative decoding. Card serves it with vllm/vllm-openai:qwen4
+# + VLLM_USE_RUST_FRONTEND=1, tp=1 suggested.
+# card https://huggingface.co/local-inference-lab/Qwen4-35B-A3B-NVFP4
+# serving: image vllm/vllm-openai:qwen4-arm64-cu132, VLLM_CONFIG=qwen4-35b-a3b-nvfp4.yaml
+model: local-inference-lab/Qwen4-35B-A3B-NVFP4
+quantization: modelopt_mixed
+trust-remote-code: true
+enable-prefix-caching: true
+tensor-parallel-size: 1
+# native ctx = 1048576. Memory-fit ladder 2026-12-04: try 1M, step down 512k -> 256k on
+# KV capacity/OOM failures (fp8 KV, 10 QSA full-attn layers; GDN layers keep fixed state)
+max-model-len: 262144
+gpu-memory-utilization: 0.78
+# multimodal profiling spikes memory (max-size image item); text-only benchmark ->
+# disable images to skip the encoder KV profiling allocation
+limit-mm-per-prompt: '{"image": 0}'
+disable-flashinfer-autotune: true
+kv-cache-dtype: fp8
+attention-config.indexer_kv_dtype: fp8
+enable-auto-tool-choice: true
+tool-call-parser: qwen4
+reasoning-parser: qwen4
+speculative-config: '{"method":"mtp","num_speculative_tokens":3,"index_share_for_mtp_iteration":true}'
+# v2 2026-12-07 (filliptm/qwen4-35b-a3b-fast-inference, SM120: 203 t/s decode / 21.4k prefill):
+# flashinfer_cutlass MoE runner + FP4 GEMM instead of auto/Marlin; Rust frontend env
+# VLLM_USE_RUST_FRONTEND=1 lives in .env next to VLLM_IMAGE.
+# NOTE: this vllm build (0.1.dev26393) has no --moe-runner-backend/--fp4-gemm-backend,
+# the equivalent knob here is --moe-backend
+moe-backend: flashinfer_cutlass

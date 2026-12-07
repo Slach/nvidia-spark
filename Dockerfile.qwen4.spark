@@ -1,0 +1,132 @@
+# syntax=docker/dockerfile:1
+# Qwen4-35B-A3B "Single-Spark" serving stack (HyperFlare + DFlash2) for GB10 / SM121.
+# Recipe: github.com/sxuff/qwen4-35b-a3b-single-spark (v2, live-verified on ASUS Ascent GX10)
+#   decode 99.6 t/s (4-prompt mean), 133.8 t/s live coding, 271 t/s 8x parallel,
+#   prefill 5.3k t/s, KV pool 51.9 GiB, cold boot 18s.
+# Pinned versions from the recipe README:
+#   NVIDIA/hyperflare-inference @ 6de4d169 (+ helios scheduler patch = patch01, applied
+#     to the source we COPY - see ~/hillclimb/qwen4-35b-opt build context)
+#   local-inference-lab/hyperflare-recipes @ 31b3156c (PR #167 merge) + sm121 triton
+#     kernels patch (patch02)
+#   flashinfer: local-inference-lab fork @ 01e963d0 (nvfp4_decode_tc, PDL scalar-GDN
+#     fused verify, MXFP8 (128,128) BK64 prefill, 4-warp FP8 QSA QK^T)
+#   torch==2.14.1+cu132 triton==3.8.0 transformers==5.23.0 python 3.12
+#
+# Models are NOT baked in: mount the HF cache at runtime
+#   -v ~/.cache/huggingface:/models/huggingface:ro
+# and run the one-time export (autotune) on the GPU:
+#   docker run --rm --gpus all -v ~/.cache/huggingface:/models/huggingface \
+#     qwen4-spark:latest export /models/huggingface/hub/models--local-inference-lab--Qwen4-35B-A3B-NVFP4
+# Serve (OpenAI-compatible :8000, model id Qwen4-35B-A3B):
+#   docker run -d --gpus all -p 8000:8000 -v ~/.cache/huggingface:/models/huggingface \
+#     qwen4-spark:latest serve
+#
+# NOTE on patches: the upstream patch files in the recipe repo are flattened
+# (newlines lost), so patch01 was applied by hand to hyperflare-inference/helios and
+# patch02 by a hunk-aligner against the recipes tree BEFORE building this image.
+# Verify: cd ~/hillclimb/qwen4-35b-opt && python3 -m py_compile recipes-files...
+
+# ── stage 1: Rust flare-cli ──
+FROM rust:1.94.1-slim-trixie AS flare-build
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        build-essential cmake nasm pkg-config protobuf-compiler libibverbs-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /src
+# source trees come from compose build additional_contexts (hyperflare:, recipes:)
+# pointing at the git clones in ~/src/github.com/<org>/<repo> - see
+# build-qwen4-hyperflare.sh and the hyperflare service in docker-compose.yaml
+COPY --from=hyperflare flare/ flare/
+COPY --from=hyperflare flare-cli/ flare-cli/
+COPY --from=hyperflare helios/ helios/
+COPY --from=hyperflare eos/ eos/
+COPY --from=hyperflare selene/ selene/
+COPY --from=hyperflare selene-manager/ selene-manager/
+
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    cargo build --release --manifest-path flare-cli/Cargo.toml --bin flare \
+    && install -Dm755 flare-cli/target/release/flare /out/flare
+
+# ── stage 2: python runtime (recipes + flashinfer fork + ignition export tool) ──
+FROM nvidia/cuda:13.2.1-devel-ubuntu24.04 AS python-build
+
+ARG DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        python3.12 python3.12-venv python3-pip git ca-certificates curl unzip \
+        build-essential cmake nasm pkg-config libssl-dev protobuf-compiler \
+    && rm -rf /var/lib/apt/lists/*
+
+# uv for fast venv sync; rust toolchain for the heliopause PyO3 extension (uv builds
+# the git-pinned ignition dep through cargo - needs rust >= 1.88, edition 2024)
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+ENV RUSTUP_HOME=/usr/local/rustup CARGO_HOME=/usr/local/cargo     PATH=/usr/local/cargo/bin:$PATH
+RUN curl -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain 1.94.1 --profile minimal
+
+# flashinfer fork @01e963d0 - compiled for sm_120/sm_121 at build time (JIT fallback
+# is slow and needs network at runtime; bake the kernels in)
+RUN git clone https://github.com/local-inference-lab/flashinfer.git /src/flashinfer \
+    && cd /src/flashinfer && git checkout 01e963d0
+
+RUN python3.12 -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH" \
+    FLASHINFER_WORKSPACE=/src/flashinfer \
+    TORCH_CUDA_ARCH_LIST="12.0a;12.1a" \
+    MAX_JOBS=8
+
+RUN pip install --no-cache-dir torch==2.14.1 --index-url https://download.pytorch.org/whl/cu132 \
+    && pip install --no-cache-dir triton==3.8.0 transformers==5.23.0 \
+    && pip install --no-cache-dir --no-build-isolation /src/flashinfer
+
+WORKDIR /opt/hyperflare-recipes
+COPY --from=recipes ./ ./
+# recipes package + ignition CLI (export), pinned deps from uv.lock
+RUN uv sync --frozen --no-dev \
+    && uv pip install --python .venv/bin/python --no-cache /src/flashinfer \
+    && .venv/bin/python -c "import flashinfer, hyperflare_recipes; print('recipes ok')"
+
+# ── stage 3: runtime ──
+# devel base (not runtime): flashinfer + triton JIT-compile kernels for sm_121 at
+# runtime; that needs nvcc present. The export step warms the JIT cache into a volume.
+FROM nvidia/cuda:13.2.1-devel-ubuntu24.04
+
+ARG DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        python3.12 python3.12-dev libpython3.12-dev \
+        build-essential cmake nasm pkg-config libssl-dev protobuf-compiler \
+        liburing-dev libibverbs1 ibverbs-providers curl ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --uid 10001 --create-home --shell /bin/bash flare \
+    && mkdir -p /home/flare/.cache && chown -R 1000:1000 /home/flare
+
+# b12x.loader JIT-compiles a native extension at runtime (export) - needs cargo + protoc
+ENV RUSTUP_HOME=/usr/local/rustup CARGO_HOME=/usr/local/cargo \
+    PATH=/usr/local/cargo/bin:$PATH
+RUN curl -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain 1.94.1 --profile minimal
+
+COPY --from=flare-build /out/flare /usr/local/bin/flare
+COPY --from=python-build /opt/venv /opt/venv
+COPY --from=python-build /opt/hyperflare-recipes /opt/hyperflare-recipes
+COPY qwen4/run.sh /opt/run.sh
+COPY qwen4/configs/qwen4.toml /opt/configs/qwen4.toml
+
+ENV PATH="/opt/venv/bin:/usr/local/bin:$PATH" \
+    HF_HOME=/models/huggingface \
+    FLARE_DFLASH2_PATH=/models/huggingface/hub/models--RadixArk--Qwen4-35B-A3B-Dflash2 \
+    MODEL_DIR=/models/huggingface/hub/models--local-inference-lab--Qwen4-35B-A3B-NVFP4 \
+    FLARE_CORE_CACHE=/home/flare/.cache/flare \
+    # proven Helios scheduler settings (recipe run.sh)
+    FLARE_PREFILL_PRIORITY=16 \
+    FLARE_COLD_CHECKPOINT_PRIOR=1 \
+    FLARE_SPEC_WIDTH_BY_BATCH=8:3
+
+# b12x needs unlimited memlock (io_uring); compose/docker run sets ulimits too
+USER flare
+WORKDIR /home/flare
+EXPOSE 8000
+STOPSIGNAL SIGTERM
+
+COPY qwen4/entrypoint.sh /opt/entrypoint.sh
+ENTRYPOINT ["/opt/entrypoint.sh"]
+CMD ["serve"]

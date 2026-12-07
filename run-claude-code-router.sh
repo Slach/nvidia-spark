@@ -89,6 +89,14 @@ cat <<EOT > ~/.claude-code-router/config.json
       ]
     },
     {
+      "name": "hyperflare",
+      "api_base_url": "http://127.0.0.1:8000/v1/chat/completions",
+      "api_key": "hyperflare",
+      "models": [
+        "Qwen4-35B-A3B"
+      ]
+    },
+    {
       "name": "llama.cpp",
       "api_base_url": "http://127.0.0.1:8090/v1/chat/completions",
       "api_key": "llama.cpp",

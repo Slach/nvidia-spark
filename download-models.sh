@@ -212,6 +212,9 @@ hf cache rm -y model/llmfan46/Qwen3.5-35B-A3B-uncensored-heretic-v2-Native-MTP-P
 hf cache rm -y model/catlilface/Gemma-4-26B-A4B-NVFP4-GGUF
 
 # medicine
+# medgemma-2-26B-A4B-it (Google, MoE 26B / 4B active, multimodal), unsloth UD-Q4_K_XL + BF16 mmproj
+# card https://huggingface.co/unsloth/medgemma-2-26B-A4B-it-GGUF
+hf download --max-workers=$(nproc) unsloth/medgemma-2-26B-A4B-it-GGUF --include "medgemma-2-26B-A4B-it-UD-Q4_K_XL.gguf" --include "mmproj-BF16.gguf"
 # not used in any serving config, cache cleaned 2026-11-09
 # hf download --max-workers=$(nproc) mradermacher/AntAngelMed-i1-GGUF --include="*Q4_K_M*" --include="*imatrix*"
 hf cache rm -y model/mradermacher/AntAngelMed-i1-GGUF
@@ -524,3 +527,17 @@ sudo chown -R ${USER}:${USER} /models
 
 hf cache prune
 hf cache ls
+
+# ─── Qwen4-35B-A3B (2026-12-04, three-engine benchmark) ───
+# GGUF: unsloth UD-Q4_K_XL + engram Q8_0 (--ple table upgrade) + mmproj-BF16 + embedded MTP
+# needs llama.cpp PR #33626 (b12973+); card recipe: --ple -ngl 999 -fa on --jinja,
+# draft-mtp n-max 2 (DGX card: 62.8 plain / 81.3 n-max1 / 84.9 code n-max3)
+hf download --max-workers=$(nproc) unsloth/Qwen4-35B-A3B-GGUF --include "UD-Q4_K_XL/*" --include "MTP/*" --include "mmproj-BF16.gguf" --include "engram/Qwen4-35B-A3B-engram-Q8_0.gguf_file"
+for f in ${HOME}/.cache/huggingface/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/*/engram/*.gguf_file; do
+  [ -e "${f}" ] && mv "${f}" "${f%.gguf_file}.gguf"
+done
+# NVFP4 safetensors for sglang (RadixArk, experts-only W4A4 + FP8 PLE, 46.9GB) and
+# vllm (local-inference-lab, modelopt_mixed NVFP4/MXFP8/FP8, 45.7GB incl 19.1GB PLE table)
+# configs: docker/sglang-configs/qwen4-35b-a3b-nvfp4.yaml + docker/vllm-configs/qwen4-35b-a3b-nvfp4.yaml
+hf download --max-workers=$(nproc) RadixArk/Qwen4-35B-A3B-NVFP4
+hf download --max-workers=$(nproc) local-inference-lab/Qwen4-35B-A3B-NVFP4

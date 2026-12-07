@@ -128,6 +128,9 @@ services:
       - HF_HOME=/models/huggingface
       - HF_HUB_OFFLINE=1
       - HF_TOKEN=${HF_TOKEN:-}
+      # HF cache volume is mounted read-only; trust-remote-code models (qwen4 RadixArk
+      # encoding_*.py) need a writable transformers_modules cache
+      - HF_MODULES_CACHE=/root/.cache/huggingface/modules
     ports:
       - "127.0.0.1:30000:30000"
     command: >
@@ -137,8 +140,8 @@ services:
       --model-path ${SGLANG_MODEL:-Qwen/Qwen3.5-27B-FP8}
       --config /etc/sglang-configs/${SGLANG_CONFIG:-inkling-2-mini}.yaml
       --tp 1
-      --reasoning-parser qwen3
-      --tool-call-parser qwen3_coder
+      --reasoning-parser ${SGLANG_REASONING_PARSER:-qwen3}
+      --tool-call-parser ${SGLANG_TOOL_CALL_PARSER:-qwen3_coder}
     deploy:
       resources:
         reservations:
@@ -218,6 +221,8 @@ services:
       - HF_TOKEN=${HF_TOKEN:-}
       # ─── Core vLLM ───
       - VLLM_ALLOW_LONG_MAX_MODEL_LEN=1
+      # Rust API frontend (filliptm qwen4-fast recipe: +TTFT/throughput on vLLM NVFP4)
+      - VLLM_USE_RUST_FRONTEND=${VLLM_USE_RUST_FRONTEND:-0}
 
       # ─── GB10 / sm_121a runtime ───
       - TORCH_CUDA_ARCH_LIST=12.1a
@@ -285,6 +290,68 @@ services:
             - driver: nvidia
               count: 1
               capabilities: [ gpu ]
+
+  # ─── Qwen4-35B-A3B Single-Spark (HyperFlare + DFlash2, GB10/SM121 recipe) ───
+  # github.com/sxuff/qwen4-35b-a3b-single-spark v2, live-verified on ASUS Ascent GX10:
+  # decode 99.6 t/s (4-prompt mean) / 133.8 live coding / 271 t/s 8x parallel, prefill 5.3k
+  # build: bash build-qwen4-hyperflare.sh (clones pinned commits into ~/src/github.com/<org>/<repo>,
+  # applies qwen4/patches/*.patch, then `docker compose build hyperflare`)
+  # one-time GPU export/autotune before first serve:
+  #   docker compose run --rm --ulimit memlock=-1:-1 hyperflare export
+  # OpenAI API on :8000, model id Qwen4-35B-A3B
+  hyperflare:
+    image: qwen4-spark:latest
+    # build via build-qwen4-hyperflare.sh (docker buildx --build-context; compose
+    # additional_contexts didn't reach BuildKit on this box - it tried to PULL "hyperflare")
+    # build:
+    #   context: .
+    #   dockerfile: Dockerfile.qwen4.spark
+    #   additional_contexts:
+    #     hyperflare: ~/src/github.com/NVIDIA/hyperflare-inference
+    #     recipes: ~/src/github.com/local-inference-lab/hyperflare-recipes
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ${HOME}/.cache/huggingface:/models/huggingface:ro
+      # exported core entry + flashinfer JIT cache survive restarts
+      - flare-cache:/home/flare/.cache
+    environment:
+      - HF_HOME=/models/huggingface
+      # flare core cache lives in the flare-cache volume; ignition expands ~ via $HOME
+      - HOME=/home/flare
+      - MODEL_DIR=/models/huggingface/hub/models--local-inference-lab--Qwen4-35B-A3B-NVFP4
+      - FLARE_DFLASH2_PATH=/models/huggingface/hub/models--RadixArk--Qwen4-35B-A3B-Dflash2
+      # proven Helios scheduler settings from the recipe run.sh
+      - FLARE_PREFILL_PRIORITY=16
+      - FLARE_COLD_CHECKPOINT_PRIOR=1
+      - FLARE_SPEC_WIDTH_BY_BATCH=8:3
+    # b12x io_uring requires unlimited memlock
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    # b12x bounce buffers use io_uring; Docker's default seccomp profile denies
+    # io_uring syscalls inside containers - opt out for this service
+    security_opt:
+      - seccomp:unconfined
+    # run as host user: HF cache dir is owned by the host user and flare needs to
+    # stat/read the model snapshots (core cache volume chown'ed on first use)
+    user: "1000:1000"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [ gpu ]
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:8000/health" ]
+      interval: 60s
+      timeout: 10s
+      retries: 5
+      start_period: 300s
+    networks:
+      - spark-network
 
   paroquant:
     # image: ghcr.io/z-lab/paroquant:serve
@@ -625,3 +692,4 @@ volumes:
   aider-desk-data:
   vllm-cache:
   strata-data:
+  flare-cache:
