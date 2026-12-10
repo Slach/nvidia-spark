@@ -39,7 +39,8 @@ hf cache rm -y model/incoai/Qwen3.8-27B-DFlash2-GGUF
 hf download --max-workers=$(nproc) bartowski/Altworld_Hemmingway-1-GGUF --include "*Q4_K_M*"
 # HemmingwayAI Hemmingway-1.5 = Hemmingway-1 (Qwen3.8-27B) fine-tune, MTP embedded in every quant (Q4_0 draft),
 # text-only (no mmproj), quants need llama.cpp b11969+
-hf download --max-workers=$(nproc) bartowski/HemmingwayAI_Hemmingway-1.5-GGUF --include "*Q4_K_M*"
+# hf download --max-workers=$(nproc) bartowski/HemmingwayAI_Hemmingway-1.5-GGUF --include "*Q4_K_M*"
+hf cache rm -y model/bartowski/HemmingwayAI_Hemmingway-1.5-GGUF
 
 # GigaChat 4 37B-A4B (Sber): hybrid MoE 37B total / 4B active, 32 layers = 24 GatedDeltaNet
 # + 8 sparse-attention (DSA over MLA, 2048 tokens selected per query), 192 routed + 1 shared
@@ -57,7 +58,8 @@ hf cache rm -y model/byteshape/Qwen3.8-27B-GGUF
 hf cache rm -y model/webhie/Qwen3.8-27B-Q4-AutoRound-Code-GGUF
 
 # Qwen3.8-27B-Flash (Claude Opus distill), 1M context via baked YaRN, DSpark draft model in speculative/
-hf download --max-workers=$(nproc) Solstice-AI/Qwopus3.8-27B-Flash-GGUF-1M --include "*UD-Q4_K_XL*" --include "*json*" --include "*speculative*" --include="*mmproj*"
+# hf download --max-workers=$(nproc) Solstice-AI/Qwopus3.8-27B-Flash-GGUF-1M --include "*UD-Q4_K_XL*" --include "*json*" --include "*speculative*" --include="*mmproj*"
+hf cache rm -y model/Solstice-AI/Qwopus3.8-27B-Flash-GGUF-1M
 # same model, original 262k quant from the author (no YaRN), embedded MTP head
 # hf download --max-workers=$(nproc) Jackrong/Qwopus3.8-27B-Flash-GGUF --include "*MTP-Q4_K_M*"
 hf cache rm -y model/Jackrong/Qwopus3.8-27B-Flash-GGUF
@@ -73,12 +75,14 @@ hf cache rm -y model/Jackrong/Qwopus3.8-27B-Flash-GGUF
 #   / IQ3_S 83.6GB (best quality per ISTA card); shard 2 = shared 51.2B n-gram embedding IQ4_NL 28.8GB,
 #   keep it mmap'd on disk: load-mode = mmap + lazy-mode = on in llama.cpp.models.ini
 #   https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF
-hf download --max-workers=$(nproc) theJuice85/Qwen3.8-Flash-Next-Uncensored-MTP --include "*.gguf"
+# hf download --max-workers=$(nproc) theJuice85/Qwen3.8-Flash-Next-Uncensored-MTP --include "*.gguf"
+hf cache rm -y model/theJuice85/Qwen3.8-Flash-Next-Uncensored-MTP
 hf download --max-workers=$(nproc) ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF --include "IQ3_XXS/*"
 
 # Recursive Flint 39.8B MoE (2.5B active), 256K ctx, Apache-2.0, strongest <50B MoE on agentic coding
 # needs llama.cpp release with flint arch support, see https://unsloth.ai/docs/models/flint
-hf download --max-workers=$(nproc) unsloth/flint-GGUF --include "*UD-Q4_K_XL*" --include "*imatrix*"
+# hf download --max-workers=$(nproc) unsloth/flint-GGUF --include "*UD-Q4_K_XL*" --include "*imatrix*"
+hf cache rm -y model/unsloth/flint-GGUF
 
 # Thinking Machines Inkling 2 Mini = first looped transformer (26.4B total / 5.4B effective active:
 # 24 phys layers, middle 12 looped 3x = 48 cache slots each with own KV, 128 experts top-8,
@@ -137,7 +141,8 @@ hf cache rm -y model/AtomicChat/Nanbeige4.3-33B-GGUF
 
 # hf download --max-workers=$(nproc) unsloth/Laguna-S-2.1-GGUF --include "*UD-Q4_K_XL*"
 hf cache rm -y model/unsloth/Laguna-S-2.1-GGUF
-hf download --max-workers=$(nproc) unsloth/Muse-Glimmer-30B-GGUF --include "*UD-Q4_K_XL*" --include "*kquant*"
+# hf download --max-workers=$(nproc) unsloth/Muse-Glimmer-30B-GGUF --include "*UD-Q4_K_XL*" --include "*kquant*"
+hf cache rm -y model/unsloth/Muse-Glimmer-30B-GGUF
 hf download --max-workers=$(nproc) unsloth/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GGUF --include "*UD-Q4_K_XL*"
 
 # Sakura = abliterated edit (refusal direction removed, 128 language tensors) of NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB,
@@ -153,7 +158,8 @@ hf cache rm -y model/webmp3/Sakura-Nemotron-3.5-Bolt-74B-A9B-24GB-Uncensored-GGU
 # MANDATORY llama.cpp override (model card is WRONG, see discussion
 # https://huggingface.co/DavidAU/Qwen3-48B-A4B-Savant-Commander-Distill-12X-Closed-Open-Heretic-Uncensored-GGUF/discussions/2):
 #   --override-kv qwen3moe.expert_used_count=int:6
-hf download --max-workers=$(nproc) DavidAU/Qwen3-48B-A4B-Savant-Commander-Distill-12X-Closed-Open-Heretic-Uncensored-GGUF --include "*Q4_K_M*"
+# hf download --max-workers=$(nproc) DavidAU/Qwen3-48B-A4B-Savant-Commander-Distill-12X-Closed-Open-Heretic-Uncensored-GGUF --include "*Q4_K_M*"
+hf cache rm -y model/DavidAU/Qwen3-48B-A4B-Savant-Commander-Distill-12X-Closed-Open-Heretic-Uncensored-GGUF
 
 # 403 suki pidarasi ;)
 # hf download --max-workers=$(nproc) meta-models/Muse-Glimmer-30B-GGUF --include="*dynamic*" --include="*kquant*"
@@ -202,7 +208,8 @@ hf cache rm -y model/mradermacher/Gemma-4-Novelist-31B-i1-GGUF
 # (30 Gated DeltaNet + 10 full-attn layers, 256 experts top-8), reasoning model, vision inherited from Qwen3.6 base
 # block_count=41 = 40 trunk + 1 full MTP block (blk.40 own attn+MoE + nextn.* tensors) -> embedded draft-mtp works,
 # same tensor layout as unsloth/Qwen3.6-35B-A3B-MTP-GGUF, no external draft needed
-hf download --max-workers=$(nproc) empero-ai/Qwen3.8-35B-A3B-Distill-GGUF --include="*Q4_K_M*" --include="*mmproj*"
+# hf download --max-workers=$(nproc) empero-ai/Qwen3.8-35B-A3B-Distill-GGUF --include="*Q4_K_M*" --include="*mmproj*"
+hf cache rm -y model/empero-ai/Qwen3.8-35B-A3B-Distill-GGUF
 # hf download --max-workers=$(nproc) empero-ai/Qwythos-9B-Claude-Mythos-5-1M-GGUF --include="*MTP*Q8*" --include="*mmproj*"
 hf cache rm -y model/empero-ai/Qwythos-9B-Claude-Mythos-5-1M-GGUF
 
