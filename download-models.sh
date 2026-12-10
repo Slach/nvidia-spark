@@ -545,3 +545,9 @@ hf download --max-workers=$(nproc) local-inference-lab/Qwen4-35B-A3B-NVFP4
 # FORCE_MMQ build, identical args, uncached 7.4k prompt) showed NO gain - prefill 1700-1749
 # vs 1681-1718 t/s, decode 50.7 vs 49.3-50.7 t/s, within noise. Q8_0 has no embedded MTP.
 # hf download --max-workers=$(nproc) Chungulus/Qwen4-35B-A3B-Q8_0-GGUF --include "*.gguf"
+
+# ─── BerryLM-OS (rwb-ai, ru/en, Apache-2.0, 256k ctx) ───
+# Q4_K_M 11.3GB + DFlash2-BF16 drafter 0.8GB (card: 1.6-2.05x decode, n-max MUST be 7)
+# needs llama.cpp PR #30234 (BerryLM support, OPEN 2026-12-10) - stock build cannot load it
+# card https://huggingface.co/rwb-ai/BerryLM-OS-GGUF
+hf download --max-workers=$(nproc) rwb-ai/BerryLM-OS-GGUF --include "BerryLM-OS-Q4_K_M.gguf" --include "BerryLM-OS-DFlash2-BF16.gguf"
