@@ -47,8 +47,14 @@ TASK: Briefly summarize in English which bottlenecks were observed in the log an
 
 run_ccr_bench() {
   local label="$1"; shift
+  # ~/.claude/settings.json env (e.g. hyperflare gateway on :3456) overrides the exported
+  # ANTHROPIC_* vars, so pin model+endpoint via CLI-level settings (highest precedence)
+  local bench_settings=/tmp/ccr-bench-settings.json
+  cat > "${bench_settings}" <<EOF
+{"env":{"ANTHROPIC_BASE_URL":"${ANTHROPIC_BASE_URL}","ANTHROPIC_API_BASE_URL":"${ANTHROPIC_BASE_URL}","ANTHROPIC_MODEL":"${ANTHROPIC_MODEL}","ANTHROPIC_API_KEY":"dummy","NO_PROXY":"127.0.0.1,localhost,::1","no_proxy":"127.0.0.1,localhost,::1"}}
+EOF
   echo "=== $label ==="
-  claude -p "$1" --output-format json | jq --arg label "$label" '{
+  claude -p "$1" --model "${ANTHROPIC_MODEL}" --settings "${bench_settings}" --output-format json | jq --arg label "$label" '{
     label: $label,
     input_tokens: .usage.input_tokens,
     cache_read: .usage.cache_read_input_tokens,

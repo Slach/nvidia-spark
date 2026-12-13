@@ -353,6 +353,73 @@ services:
     networks:
       - spark-network
 
+  # ─── Qwen4-35B-A3B Spark SGLang recipe (picom-codenv/qwen4-35b-dgx-spark-sglang) ───
+  # KL-QAT top-4 NVFP4 bundle + retrained DFlash2 + 64K Marlin shortlist, live-verified
+  # on GB10: 265 t/s code decode, 168 t/s 14-prompt mean, prefill 4177 t/s @32K, 1.03M BF16 KV.
+  # NOT compatible with plain RadixArk NVFP4 - needs the piconv/Qwen4-35B-A3B-NVFP4-DGX-Spark
+  # bundle (download-models.sh). Mutual-exclusive with the `sglang` service (same port 30000).
+  # Patches are volume-mounted into the container at runtime (no sglang rebuild);
+  # recipe source: ~/src/github.com/picom-codenv/qwen4-35b-dgx-spark-sglang (serve.sh)
+  sglang-qwen4-spark:
+    image: qwen4-spark-sglang:latest
+    build:
+      context: .
+      dockerfile: Dockerfile.sglang.qwen4.spark
+    ports:
+      - "127.0.0.1:30000:30000"
+    volumes:
+      - ${HOME}/.cache/huggingface:/models/huggingface:ro
+      - ${HOME}/.cache/sglang:/root/.cache/sglang
+      # 6 recipe patches mounted over the image's sglang python files (runtime patching)
+      - ~/src/github.com/picom-codenv/qwen4-35b-dgx-spark-sglang/patches/dflash_shortlist.py:/sgl-workspace/sglang/python/sglang/srt/models/dflash.py:ro
+      - ~/src/github.com/picom-codenv/qwen4-35b-dgx-spark-sglang/patches/dflash_worker_v2.py:/sgl-workspace/sglang/python/sglang/srt/speculative/dflash_worker_v2.py:ro
+      - ~/src/github.com/picom-codenv/qwen4-35b-dgx-spark-sglang/patches/qwen3_5.py:/sgl-workspace/sglang/python/sglang/srt/models/qwen3_5.py:ro
+      - ~/src/github.com/picom-codenv/qwen4-35b-dgx-spark-sglang/patches/fp8_utils.py:/sgl-workspace/sglang/python/sglang/srt/layers/quantization/fp8_utils.py:ro
+      - ~/src/github.com/picom-codenv/qwen4-35b-dgx-spark-sglang/patches/hyperconnection.py:/sgl-workspace/sglang/python/sglang/srt/layers/hyperconnection.py:ro
+      - ~/src/github.com/picom-codenv/qwen4-35b-dgx-spark-sglang/patches/qwen4_exp.py:/sgl-workspace/sglang/python/sglang/srt/models/qwen4_exp.py:ro
+    environment:
+      - HF_HOME=/models/huggingface
+      - HF_HUB_OFFLINE=1
+      - HF_MODULES_CACHE=/tmp/hf_modules
+      - SGLANG_ENABLE_DFLASH_DRAFT_KV_RING=1
+      - SGLANG_QWEN4_NVFP4_DRAFT=1
+      - SGLANG_QWEN4_NVFP4_DRAFT_MARLIN=1
+      - SGLANG_ENABLE_NV_MEGA_RUNTIME_OPTIMIZATION=1
+      - SGLANG_QWEN4_DRAFT_SHORTLIST=/models/huggingface/hub/models--piconv--Qwen4-35B-A3B-NVFP4-DGX-Spark/snapshots/2b7de619e63f2c9d82a1977c6c4f9d762a56898a/shortlist/shortlist_65536_lm_head.safetensors
+    # recipe pins the server to the 10 Cortex-X925 P-cores (kills E-core dispatch jitter)
+    cpuset: "5-9,15-19"
+    shm_size: '32gb'
+    command: >
+      python3 -m sglang.launch_server
+      --model-path /models/huggingface/hub/models--piconv--Qwen4-35B-A3B-NVFP4-DGX-Spark/snapshots/2b7de619e63f2c9d82a1977c6c4f9d762a56898a
+      --served-model-name Qwen4-35B-A3B-Spark
+      --trust-remote-code
+      --no-ple-offload-embedding
+      --kv-cache-dtype bfloat16
+      --mem-fraction-static 0.74
+      --context-length 1048576
+      --speculative-algorithm DFLASH
+      --speculative-draft-model-path /models/huggingface/hub/models--piconv--Qwen4-35B-A3B-NVFP4-DGX-Spark/snapshots/2b7de619e63f2c9d82a1977c6c4f9d762a56898a/dflash2
+      --speculative-draft-attention-backend fa4
+      --reasoning-parser qwen4
+      --tool-call-parser qwen4
+      --host 0.0.0.0 --port 30000
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:30000/health" ]
+      interval: 60s
+      timeout: 10s
+      retries: 10
+      start_period: 600s
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [ gpu ]
+    networks:
+      - spark-network
+
   paroquant:
     # image: ghcr.io/z-lab/paroquant:serve
     image: paroquant:spark-full

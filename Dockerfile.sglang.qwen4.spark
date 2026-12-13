@@ -1,0 +1,15 @@
+# Base for the sglang-qwen4-spark service (picom-codenv/qwen4-35b-dgx-spark-sglang recipe).
+# NO sglang code changes here: all 6 recipe patches are volume-mounted into the container
+# at runtime (see the sglang-qwen4-spark service in docker-compose.yaml) - rebuilding
+# sglang would be wasted work and would drift from the pinned upstream image.
+# The pin guarantees the patched python files match the image's sglang version exactly:
+# lmsysorg/sglang:qwen4 @ a574b8c4d271459718a64f9dacd5ba373fcd4e75ee99770abeab4203557eccbd
+# (built 2026-12-04, per PINS.md of the recipe).
+FROM lmsysorg/sglang@sha256:a574b8c4d271459718a64f9dacd5ba373fcd4e75ee99770abeab4203557eccbd
+
+# runtime env flags from the recipe (kept here so plain `docker run` of this image
+# also behaves correctly; compose duplicates them for visibility)
+ENV SGLANG_ENABLE_DFLASH_DRAFT_KV_RING=1 \
+    SGLANG_QWEN4_NVFP4_DRAFT=1 \
+    SGLANG_QWEN4_NVFP4_DRAFT_MARLIN=1 \
+    SGLANG_ENABLE_NV_MEGA_RUNTIME_OPTIMIZATION=1

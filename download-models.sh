@@ -558,3 +558,9 @@ hf download --max-workers=$(nproc) local-inference-lab/Qwen4-35B-A3B-NVFP4
 # needs llama.cpp PR #30234 (BerryLM support, OPEN 2026-12-10) - stock build cannot load it
 # card https://huggingface.co/rwb-ai/BerryLM-OS-GGUF
 hf download --max-workers=$(nproc) rwb-ai/BerryLM-OS-GGUF --include "BerryLM-OS-Q4_K_M.gguf" --include "BerryLM-OS-DFlash2-BF16.gguf"
+
+# ─── picom-codenv Qwen4-35B SGLang Spark bundle (2026-12-13) ───
+# KL-QAT top-4 NVFP4 target + retrained DFlash2 drafter + 64K Marlin shortlist (~45GB)
+# recipe https://github.com/picom-codenv/qwen4-35b-dgx-spark-sglang (cloned to
+# ~/src/github.com/picom-codenv/qwen4-35b-dgx-spark-sglang), compose service sglang-qwen4-spark
+hf download --max-workers=$(nproc) piconv/Qwen4-35B-A3B-NVFP4-DGX-Spark
