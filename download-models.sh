@@ -559,6 +559,21 @@ hf download --max-workers=$(nproc) local-inference-lab/Qwen4-35B-A3B-NVFP4
 # card https://huggingface.co/rwb-ai/BerryLM-OS-GGUF
 hf download --max-workers=$(nproc) rwb-ai/BerryLM-OS-GGUF --include "BerryLM-OS-Q4_K_M.gguf" --include "BerryLM-OS-DFlash2-BF16.gguf"
 
+# ─── NemoChonk Nano 95B-A7B Preview (Nu0p, Mistral 5 Nano derivative) ───
+# nemochonk arch: MoE 95.2B total / ~6.7B active (10 of 512 routed experts + 1 shared),
+# MXFP4 routed experts converted to GGML NVFP4 (per-expert F32 scales), 1M ctx native,
+# vision (BF16 mmproj) + native MTP draft block embedded, Tekken tokenizer (262k vocab)
+# card https://huggingface.co/Nu0p/NemoChonk-Nano-95B-A7B-Preview-NVFP4-GGUF (66.2GB total)
+# needs llama.cpp master (nemochonk arch PR #35028 + built-in MTP PR #35052, merged
+# 2026-12-17/18 - NOT in release v1.2.0) -> image llama.cpp:nemochonk-spark
+# (build-llama.cpp-nemochonk-cuda13-docker.sh); open PR #35025 = recurrent replay in GDP
+# layers (not required to load/run)
+# card recipe: --jinja --reasoning-effort low --spec-type draft-mtp --spec-draft-n-max 3
+hf download --max-workers=$(nproc) Nu0p/NemoChonk-Nano-95B-A7B-Preview-NVFP4-GGUF --include "NemoChonk-Nano-95B-A7B-Preview-NVFP4-MTP.gguf" --include "mmproj-NemoChonk-Nano-95B-A7B-Preview-BF16.gguf"
+# unsloth UD-Q4_K_XL re-quant of the same model (53.4GB, 2 shards) + external MTP draft
+# Q8_0 3.5GB + mmproj-BF16 - A/B vs the Nu0p NVFP4 single-file conversion above
+hf download --max-workers=$(nproc) unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF --include "UD-Q4_K_XL/*" --include "mtp-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf" --include "mmproj-BF16.gguf"
+
 # ─── picom-codenv Qwen4-35B SGLang Spark bundle (2026-12-13) ───
 # KL-QAT top-4 NVFP4 target + retrained DFlash2 drafter + 64K Marlin shortlist (~45GB)
 # recipe https://github.com/picom-codenv/qwen4-35b-dgx-spark-sglang (cloned to
