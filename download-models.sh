@@ -569,7 +569,10 @@ hf download --max-workers=$(nproc) rwb-ai/BerryLM-OS-GGUF --include "BerryLM-OS-
 # (build-llama.cpp-nemochonk-cuda13-docker.sh); open PR #35025 = recurrent replay in GDP
 # layers (not required to load/run)
 # card recipe: --jinja --reasoning-effort low --spec-type draft-mtp --spec-draft-n-max 3
-hf download --max-workers=$(nproc) Nu0p/NemoChonk-Nano-95B-A7B-Preview-NVFP4-GGUF --include "NemoChonk-Nano-95B-A7B-Preview-NVFP4-MTP.gguf" --include "mmproj-NemoChonk-Nano-95B-A7B-Preview-BF16.gguf"
+# commented 2026-12-19: lost the A/B to the unsloth UD-Q4_K_XL quant (prefill 645 vs
+# 774 t/s, decode 49.8 vs 74.5 t/s @9.8k), cache cleaned
+# hf download --max-workers=$(nproc) Nu0p/NemoChonk-Nano-95B-A7B-Preview-NVFP4-GGUF --include "NemoChonk-Nano-95B-A7B-Preview-NVFP4-MTP.gguf" --include "mmproj-NemoChonk-Nano-95B-A7B-Preview-BF16.gguf"
+hf cache rm -y model/Nu0p/NemoChonk-Nano-95B-A7B-Preview-NVFP4-GGUF
 # unsloth UD-Q4_K_XL re-quant of the same model (53.4GB, 2 shards) + external MTP draft
 # Q8_0 3.5GB + mmproj-BF16 - A/B vs the Nu0p NVFP4 single-file conversion above
 hf download --max-workers=$(nproc) unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF --include "UD-Q4_K_XL/*" --include "mtp-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf" --include "mmproj-BF16.gguf"
