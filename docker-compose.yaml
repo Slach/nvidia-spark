@@ -509,6 +509,110 @@ services:
       timeout: 10s
       retries: 3
       start_period: 10s
+  nemochonk-vllm:
+    # Mistral 5 Nano (NemoChonk 95B-A7B) NVFP4 on Mistral's vLLM fork, sojufx DGX Spark
+    # recipe (https://github.com/sojufx/Mistral5-NemoChonk-Nano-NVFP4-DGX-Spark):
+    # sparse 4-bit decode experts, NVFP4 trunk, FP8 head + 2-bit screen, b12x MoE, MTP-1,
+    # adaptive top-k, 1M ctx. Image built by build-nemochonk-vllm-docker.sh
+    # model sojufx/NemoChonk-Nano-95B-A7B-Preview-NVFP4 (HF cache mount, path via .env)
+    # first start takes ~5-10 min (load, JIT, CUDA graphs, q2-head screen build)
+    image: nemochonk-vllm:spark
+    entrypoint: python
+    command:
+      - -m
+      - vllm.entrypoints.cli.main
+      - serve
+      - ${NEMO_MODEL_DIR}
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --served-model-name
+      - nemochonk
+      - --tokenizer-mode
+      - mistral
+      - --config-format
+      - mistral
+      - --load-format
+      - mistral
+      - --reasoning-parser
+      - mistral
+      - --tool-call-parser
+      - mistral
+      - --enable-auto-tool-choice
+      - --moe-backend
+      - flashinfer_cutlass
+      - --dtype
+      - bfloat16
+      - --max-num-seqs
+      - "4"
+      - --enable-prompt-tokens-details
+      - --max-num-batched-tokens
+      - "8192"
+      - --max-model-len
+      - "1048576"
+      - --gpu-memory-utilization
+      - "0.83"
+      - --mm-encoder-attn-backend
+      - TORCH_SDPA
+      - --enable-flashinfer-autotune
+      - --speculative-config
+      - '{"method":"mtp","num_speculative_tokens":1,"draft_sample_method":"probabilistic"}'
+    environment:
+      - PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+      - NEMO_TRUNK=nvfp4
+      - NEMO_FP8_HEAD=1
+      - NEMO_CALIBRATE=0
+      - NEMO_MOE4=1
+      - NEMO_MEMORY_CAP=0.87
+      - NEMO_B12X_DECODE=1
+      - NEMO_Q2_HEAD=1
+      - NEMO_Q2_MARGIN=10
+      - NEMO_DRAFT_VOCAB=/tuning/draft-vocab-32768.json
+      - VLLM_ML5_FAST_GDP_DECODE=1
+      - VLLM_ML5_GDP_DECODE_FUSE_GATES=1
+      - VLLM_ML5_GDP_PREFILL_PACK_QK=1
+      - VLLM_ML5_GDP_FLA_PREFILL_CHECKPOINT=1
+      - VLLM_ML5_GDP_PREFILL_FUSE=1
+      - VLLM_ML5_GDP_PREFILL_ZERO_COPY=1
+      - VLLM_ML5_GDP_PREFILL_CONV_PACK=1
+      - VLLM_PARSER_DROP_INFO_CACHE=1
+      - VLLM_ML5_MTP_SLICE_ROWS=1
+      - VLLM_ML5_MOE_ADAPTIVE_TOPK=1
+      - VLLM_ML5_MOE_TOPK_MIN=6
+      - VLLM_ML5_MOE_TOPK_CUM_MASS=0.90
+      - VLLM_ML5_MOE_ADAPTIVE_EXCLUDE_LAYERS=0,1,27
+      - VLLM_FLASHINFER_AUTOTUNE_CACHE_DIR=/autotune-cache
+    volumes:
+      - ${HOME}/.cache/huggingface:/models/huggingface:ro
+      - ${HOME}/.cache/nemochonk-vllm:/autotune-cache
+      # fp4 module list (trunk=nvfp4) + draft vocab + q2-head screen; the screen
+      # (~250MB) is built once by make_q2_head.py on first start into the state dir
+      - ${HOME}/.cache/nemochonk-vllm/q2-head-g64-v1.pt:/tuning/q2-head-g64-v1.pt
+      - ${HOME}/.cache/nemochonk-vllm:/state
+    ports:
+      - "127.0.0.1:30005:8000"
+    ipc: host
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [ gpu ]
+    networks:
+      - spark-network
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:8000/health" ]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 900s
+
   llama.cpp:
     build:
       context: .

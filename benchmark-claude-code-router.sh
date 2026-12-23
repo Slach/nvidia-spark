@@ -27,6 +27,10 @@ elif [[ "paroquant" == "${AGENT_INFERENCE_SERVER}" ]]; then
 elif [[ "strata" == "${AGENT_INFERENCE_SERVER}" ]]; then
   export ANTHROPIC_BASE_URL=http://127.0.0.1:${STRATA_HTTP_PORT:-30004}/
   SERVER_CONTAINER=nvidia-spark-strata-1
+elif [[ "nemochonk-vllm" == "${AGENT_INFERENCE_SERVER}" ]]; then
+  # sojufx NemoChonk recipe: Mistral vLLM fork image, compose service nemochonk-vllm
+  export ANTHROPIC_BASE_URL=http://127.0.0.1:30005/
+  SERVER_CONTAINER=nvidia-spark-nemochonk-vllm-1
 fi
 export ANTHROPIC_MODEL="${AGENT_MAIN_MODEL}"
 export ANTHROPIC_API_KEY=dummy
