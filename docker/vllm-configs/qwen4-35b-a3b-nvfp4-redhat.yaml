@@ -1,0 +1,29 @@
+# RedHatAI/Qwen4-35B-A3B-NVFP4 (ModelOpt NVFP4, standard experts-only quant of Qwen/Qwen4-35B-A3B)
+# Unlike local-inference-lab's mixed checkpoint, RedHatAI ships plain NVFP4 routed experts +
+# BF16 dense/attention - served with quantization=modelopt (not modelopt_mixed).
+# image: vllm/vllm-openai:cu135-nightly-aarch64 (latest nightly at bench time)
+# checkpoint is actually FP8 MoE (compressed-tensors) + NVFP4/BF16 mix despite the NVFP4 name
+# serving: VLLM_CONFIG=qwen4-35b-a3b-nvfp4-redhat.yaml
+model: RedHatAI/Qwen4-35B-A3B-NVFP4
+# RedHatAI ships compressed-tensors (llm-compressor) format, NOT modelopt -
+# omit --quantization entirely, vllm autodetects from the model config
+trust-remote-code: true
+enable-prefix-caching: true
+tensor-parallel-size: 1
+# 1M ctx per user request (fp8 KV, FLASHINFER XQA); RAM fit measured at first boot
+max-model-len: 1048576
+gpu-memory-utilization: 0.78
+# multimodal profiling spikes memory; text-only benchmark
+limit-mm-per-prompt: '{"image": 0, "video": 0}'
+disable-flashinfer-autotune: true
+kv-cache-dtype: fp8
+attention-config.indexer_kv_dtype: fp8
+enable-auto-tool-choice: true
+tool-call-parser: qwen4
+reasoning-parser: qwen4
+# native MTP layer speculative decoding
+speculative-config: '{"method":"mtp","num_speculative_tokens":3,"index_share_for_mtp_iteration":true}'
+# NOTE: this checkpoint is compressed-tensors FP8-scheme MoE (static per-channel weight x
+# dynamic per-token activation) - flashinfer_cutlass (NVFP4) does NOT support it, keep auto.
+# If a future RedHatAI revision switches to NVFP4 MoE, re-enable:
+# moe-backend: flashinfer_cutlass

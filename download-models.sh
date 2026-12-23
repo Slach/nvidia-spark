@@ -143,6 +143,28 @@ hf cache rm -y model/AtomicChat/Nanbeige4.3-33B-GGUF
 hf cache rm -y model/unsloth/Laguna-S-2.1-GGUF
 # hf download --max-workers=$(nproc) unsloth/Muse-Glimmer-30B-GGUF --include "*UD-Q4_K_XL*" --include "*kquant*"
 hf cache rm -y model/unsloth/Muse-Glimmer-30B-GGUF
+
+# Muse Glimmer 1.5-30B (Meta, Apache-2.0, 2026-12): dense transformer + Perception Encoder
+# (~1.8B ViT-G/14), 52 layers, GQA 32/2, hidden 6656, SWA 2048, vocab 202k, 1M ctx native
+# (1,048,576), knowledge cutoff 2026-02-28, reasoning effort low/medium/high/xhigh (default
+# xhigh) via chat_template_kwargs; sampling temp 1.0 / top-p 0.95 / top-k 64
+# card https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF
+# NVFP4 = near-lossless conversion of Meta's INT4/NVFP4 QAT checkpoint (16.4GB, single file);
+# vision/video (1.5 mmproj BF16) needs llama.cpp PR #35153 - in release b13525 (2026-12-19)
+# together with #35170 (video frame sampling) and #35195 (BF16 muse-glimmer mtmd accumulation)
+# DFlash2 draft (~2.8B, 5 layers, top-level dflash-*-Q4_K_M 1.9GB) via --model-draft +
+# spec-type draft-dflash (variant dflash2 auto-detected from GGUF metadata)
+hf download --max-workers=$(nproc) unsloth/Muse-Glimmer-1.5-30B-GGUF --include "*NVFP4*" --include "dflash-Muse-Glimmer-1.5-30B-Q4_K_M*" --include "mmproj-Muse-Glimmer-1.5-30B-BF16*"
+
+# aimlapi Muse-Glimmer-1.5-30B-Uncensored: rank-1 refusal-direction edit baked into weights
+# (removed at ~0.6 depth, all 105 residual write points: embedding + attn/FFN outputs of 52
+# blocks, EN+RU calibration, strength 1.0); standalone Muse-Glimmer-1.5-30B-Uncensored-LoRA.gguf
+# (8.6MB, --lora alternative) NOT downloaded - merged quants are the primary files
+# card https://huggingface.co/aimlapi/Muse-Glimmer-1.5-30B-Uncensored-GGUF
+# card tested llama.cpp af0cdb0 (inside our b13525); no drafter provided - reuse the unsloth
+# dflash DFlash2 draft (vocab unchanged by the rank-1 residual edit), mmproj BF16 included
+hf download --max-workers=$(nproc) aimlapi/Muse-Glimmer-1.5-30B-Uncensored-GGUF --include "*Q4_K_M*" --include "*IQ4_XS*" --include "mmproj-Muse-Glimmer-1.5-30B-Uncensored-BF16*"
+
 hf download --max-workers=$(nproc) unsloth/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GGUF --include "*UD-Q4_K_XL*"
 
 # Sakura = abliterated edit (refusal direction removed, 128 language tensors) of NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB,
@@ -559,6 +581,12 @@ hf download --max-workers=$(nproc) local-inference-lab/Qwen4-35B-A3B-NVFP4
 # card https://huggingface.co/rwb-ai/BerryLM-OS-GGUF
 hf download --max-workers=$(nproc) rwb-ai/BerryLM-OS-GGUF --include "BerryLM-OS-Q4_K_M.gguf" --include "BerryLM-OS-DFlash2-BF16.gguf"
 
+# sojufx NVFP4 checkpoint (safetensors, mistral load-format) for the nemochonk-vllm
+# compose service - Mistral's vLLM fork image (build-nemochonk-vllm-docker.sh), recipe
+# https://github.com/sojufx/Mistral5-NemoChonk-Nano-NVFP4-DGX-Spark (card: ~87 t/s
+# single / ~200 t/s @4 users, prefill ~4540 t/s @22k, 1M ctx)
+hf download --max-workers=$(nproc) sojufx/NemoChonk-Nano-95B-A7B-Preview-NVFP4
+
 # ─── NemoChonk Nano 95B-A7B Preview (Nu0p, Mistral 5 Nano derivative) ───
 # nemochonk arch: MoE 95.2B total / ~6.7B active (10 of 512 routed experts + 1 shared),
 # MXFP4 routed experts converted to GGML NVFP4 (per-expert F32 scales), 1M ctx native,
@@ -577,8 +605,22 @@ hf cache rm -y model/Nu0p/NemoChonk-Nano-95B-A7B-Preview-NVFP4-GGUF
 # Q8_0 3.5GB + mmproj-BF16 - A/B vs the Nu0p NVFP4 single-file conversion above
 hf download --max-workers=$(nproc) unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF --include "UD-Q4_K_XL/*" --include "mtp-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf" --include "mmproj-BF16.gguf"
 
+# ─── Nemotron-Labs-Cascade-3-30B-A3B GGUF (netprojects) ───
+# finetune of nvidia/Nemotron-3-Nano-30B-A3B-Base for agentic coding/tool use/reasoning,
+# nemotron_h_moe: 52 layers = 23 Mamba-2 + 23 MoE (128 experts top-6) + 6 attention,
+# ~30B total / ~3B active, 1M ctx native, thinking on by default (qwen3_coder XML tool calls),
+# OpenMDW license. Q4_K_XL = unsloth UD-Q4_K_XL tensor layout with the repo's own imatrix
+# (calibrated on coding/agent/debug/math answers), single 22.8GB file, no mmproj/draft
+# card https://huggingface.co/netprojects/Nemotron-Labs-Cascade-3-30B-A3B-GGUF
+hf download --max-workers=$(nproc) netprojects/Nemotron-Labs-Cascade-3-30B-A3B-GGUF --include "*Q4_K_XL*"
+
 # ─── picom-codenv Qwen4-35B SGLang Spark bundle (2026-12-13) ───
 # KL-QAT top-4 NVFP4 target + retrained DFlash2 drafter + 64K Marlin shortlist (~45GB)
 # recipe https://github.com/picom-codenv/qwen4-35b-dgx-spark-sglang (cloned to
 # ~/src/github.com/picom-codenv/qwen4-35b-dgx-spark-sglang), compose service sglang-qwen4-spark
 hf download --max-workers=$(nproc) piconv/Qwen4-35B-A3B-NVFP4-DGX-Spark
+
+# ─── RedHatAI/Qwen4-35B-A3B-NVFP4 for vllm (2026-12-23) ───
+# ModelOpt NVFP4 (standard W4A16-ish MoE quant, unlike local-inference-lab mixed / piconv QAT)
+# config docker/vllm-configs/qwen4-35b-a3b-nvfp4-redhat.yaml
+hf download --max-workers=$(nproc) RedHatAI/Qwen4-35B-A3B-NVFP4
