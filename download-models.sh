@@ -165,6 +165,17 @@ hf download --max-workers=$(nproc) unsloth/Muse-Glimmer-1.5-30B-GGUF --include "
 # dflash DFlash2 draft (vocab unchanged by the rank-1 residual edit), mmproj BF16 included
 hf download --max-workers=$(nproc) aimlapi/Muse-Glimmer-1.5-30B-Uncensored-GGUF --include "*Q4_K_M*" --include "*IQ4_XS*" --include "mmproj-Muse-Glimmer-1.5-30B-Uncensored-BF16*"
 
+# Ora Computing Muse-Glimmer-1.5-30B-Ora-GGUF: 2-stage PTQ (per-layer sensitivity allocation
+# + quantization), mixed GGUF formats per layer within a size budget, stock llama.cpp v1.2.0
+# 3.1bpw 10.74GB = 100.1% accuracy retention vs BF16 original (KL 0.050; beats unsloth
+# UD-IQ2_XXS 10.74GB at 99.2% and ISTA GSQ-RCO IQ2_XS 11GB at 97.8%)
+# 2.5bpw 8.88GB = 98.9% retention (level with UD-IQ2_XXS, +1.0 vs ISTA IQ2_XS)
+# card https://huggingface.co/oracomputing/Muse-Glimmer-1.5-30B-Ora-GGUF
+# drafter dflash-*INT4-Q4_K = unmodified copy of Meta's DFlash-2 drafter (same as unsloth
+# dflash-*-Q4_K_M), card speedup 1.5-1.6x on RTX 4090 @spec-draft-n-max 4; vision = the
+# unsloth mmproj-BF16 (not in this repo); KV q8_0 ~7KB/token (SWA)
+hf download --max-workers=$(nproc) oracomputing/Muse-Glimmer-1.5-30B-Ora-GGUF --include "*3.1bpw*" --include "*2.5bpw*" --include "*INT4-Q4_K*"
+
 hf download --max-workers=$(nproc) unsloth/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GGUF --include "*UD-Q4_K_XL*"
 
 # Sakura = abliterated edit (refusal direction removed, 128 language tensors) of NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB,
