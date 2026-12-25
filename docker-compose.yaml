@@ -854,6 +854,52 @@ services:
       retries: 3
       start_period: 600s
 
+  fermion:
+    # Fermion Research Neutrino-2 server (chat, Studio UI, OpenAI-compatible API,
+    # Collider agent interface) + Phonon speech recognition, torch-based
+    # image built by: docker build -f Dockerfile.fermion.spark -t fermion-research:spark-full .
+    # model downloads at first `fermion serve` run into ~/.fermion/models (host volume)
+    # BLOCKER 2026-12-25: fermion-research 0.3.35 has NO Neutrino-2 runtime for Linux aarch64
+    # (doctor: "neutrino2_runtime not available on this platform"); chat serve exits with the
+    # platform banner even with --backend torch. Speech (phonon) works. Service kept for
+    # when an aarch64/CUDA-arm runtime ships - check `fermion doctor` after upgrading
+    image: fermion-research:spark-full
+    volumes:
+      - ${HOME}/.fermion/models:/root/.fermion/models
+    entrypoint: /usr/local/bin/fermion
+    command:
+      - serve
+      - ${FERMION_MODEL:-neutrino-2}
+      - --port
+      - ${FERMION_PORT:-8093}
+      - --ctx
+      - 512k
+      - --kv
+      - compact
+    ports:
+      - "127.0.0.1:${FERMION_PORT:-8093}:${FERMION_PORT:-8093}"
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    stop_grace_period: 2m
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [ gpu ]
+    networks:
+      - spark-network
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:8093/health" ]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 1800s
+
+
 # docker network create spark-network
 networks:
   spark-network:
@@ -864,3 +910,4 @@ volumes:
   vllm-cache:
   strata-data:
   flare-cache:
+
