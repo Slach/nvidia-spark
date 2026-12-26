@@ -525,6 +525,9 @@ services:
       - ${NEMO_MODEL_DIR}
       - --host
       - 0.0.0.0
+      # fermion refuses 0.0.0.0 without an api key (open endpoint guard)
+      - --api-key
+      - ${FERMION_API_KEY:-fermion}
       - --port
       - "8000"
       - --served-model-name
@@ -633,6 +636,9 @@ services:
       - /etc/llama.cpp/config.ini
       - --host
       - 0.0.0.0
+      # fermion refuses 0.0.0.0 without an api key (open endpoint guard)
+      - --api-key
+      - ${FERMION_API_KEY:-fermion}
       - --port
       - "8090"
       - "--metrics"
@@ -675,6 +681,9 @@ services:
       - /etc/llama.cpp/config.ini
       - --host
       - 0.0.0.0
+      # fermion refuses 0.0.0.0 without an api key (open endpoint guard)
+      - --api-key
+      - ${FERMION_API_KEY:-fermion}
       - --port
       - "8091"
       - "--metrics"
@@ -726,6 +735,9 @@ services:
       - /etc/llama.cpp/config.ini
       - --host
       - 0.0.0.0
+      # fermion refuses 0.0.0.0 without an api key (open endpoint guard)
+      - --api-key
+      - ${FERMION_API_KEY:-fermion}
       - --port
       - "8092"
       - "--metrics"
@@ -863,6 +875,15 @@ services:
     # (doctor: "neutrino2_runtime not available on this platform"); chat serve exits with the
     # platform banner even with --backend torch. Speech (phonon) works. Service kept for
     # when an aarch64/CUDA-arm runtime ships - check `fermion doctor` after upgrading
+    # RESOLVED 2026-12-26: fermion-research 0.3.37 ships the Linux ARM64 runtime
+    # (HF discussion FermionResearch/Neutrino-2#16; doctor detects GB10). First-run
+    # weights land in ~/.fermion/models. GB10 benchmarks (fermion serve neutrino-2
+    # --ctx 512k --kv compact, Fermion-KV 4-bit):
+    #   bench-api @9.9k RU: prefill 1402 t/s, generation 109.4 t/s
+    #   ccr claude-code @48k (12k uncached + 36.5k session cache): RU 23.8 / EN 23.3
+    #     t/s wallclock - the best of all stacks benchmarked on this box so far
+    # gotchas: 0.0.0.0 bind requires --api-key; fermion speaks OpenAI-only, the ccr
+    # benchmark goes through the ccr gateway :3456 (anthropic->openai translation)
     image: fermion-research:spark-full
     volumes:
       - ${HOME}/.fermion/models:/root/.fermion/models
@@ -876,6 +897,12 @@ services:
       - 512k
       - --kv
       - compact
+      # fermion binds 127.0.0.1 by default - the ports publish then can't reach it
+      - --host
+      - 0.0.0.0
+      # fermion refuses 0.0.0.0 without an api key (open endpoint guard)
+      - --api-key
+      - ${FERMION_API_KEY:-fermion}
     ports:
       - "127.0.0.1:${FERMION_PORT:-8093}:${FERMION_PORT:-8093}"
     ulimits:

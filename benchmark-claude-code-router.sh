@@ -27,6 +27,11 @@ elif [[ "paroquant" == "${AGENT_INFERENCE_SERVER}" ]]; then
 elif [[ "strata" == "${AGENT_INFERENCE_SERVER}" ]]; then
   export ANTHROPIC_BASE_URL=http://127.0.0.1:${STRATA_HTTP_PORT:-30004}/
   SERVER_CONTAINER=nvidia-spark-strata-1
+elif [[ "fermion" == "${AGENT_INFERENCE_SERVER}" ]]; then
+  # fermion speaks OpenAI-only - go through the ccr gateway (run-claude-code-router.sh
+  # must be running, it translates anthropic->openai for the fermion provider)
+  export ANTHROPIC_BASE_URL=http://127.0.0.1:3456/
+  SERVER_CONTAINER=nvidia-spark-fermion-1
 elif [[ "nemochonk-vllm" == "${AGENT_INFERENCE_SERVER}" ]]; then
   # sojufx NemoChonk recipe: Mistral vLLM fork image, compose service nemochonk-vllm
   export ANTHROPIC_BASE_URL=http://127.0.0.1:30005/

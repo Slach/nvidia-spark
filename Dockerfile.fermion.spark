@@ -27,7 +27,9 @@ RUN python3 -m pip install --break-system-packages uv && uv --version
 # fermion-research = Neutrino-2 server (chat, Studio UI, OpenAI-compatible API,
 # Collider agent interface) + Phonon speech recognition
 # models download at first `fermion serve` run into ~/.fermion/models (mounted volume)
-RUN uv tool install --no-cache fermion-research \
+# >=0.3.37: Linux ARM64 runtime added (HF discussion FermionResearch/Neutrino-2#16,
+# tested by the authors on GH200 ~160 tok/s @122k prompt; GB10 same build, untested by them)
+RUN uv tool install --no-cache "fermion-research>=0.3.37" \
         --extra-index-url ${FERMION_TORCH_INDEX} \
         --with "torch>=2.9" \
     && ln -s /root/.local/bin/fermion /usr/local/bin/fermion \

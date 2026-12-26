@@ -24,7 +24,7 @@ python3 - "$BASE_URL" <<EOF
 import json, sys, time, urllib.request
 req = urllib.request.Request("$BASE_URL/v1/chat/completions",
     data=open("/tmp/bench-api-req.json","rb").read(),
-    headers={"Content-Type":"application/json","Authorization":"Bearer dummy"})
+    headers={"Content-Type":"application/json","Authorization":"Bearer ${BENCH_API_KEY:-dummy}"})
 t0 = time.perf_counter()
 ttft = None
 nc, ntok = 0, 0

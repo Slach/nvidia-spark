@@ -133,7 +133,7 @@ cat <<EOT > ~/.claude-code-router/config.json
     {
       "name": "fermion",
       "api_base_url": "http://127.0.0.1:${FERMION_PORT:-8093}/v1/chat/completions",
-      "api_key": "fermion",
+      "api_key": "${FERMION_API_KEY:-fermion}",
       "models": [
         "${AGENT_MAIN_MODEL}",
         "${AGENT_BACKGROUND_MODEL}"
